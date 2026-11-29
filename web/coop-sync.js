@@ -61,6 +61,13 @@
     getActiveNpc: id => (autoNpcs ? (autoNpcs[id] || null) : null),
   };
 
+  function svg(k, s) {
+    return window.uiSvg ? window.uiSvg(k, s || 12) : "";
+  }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
   function showToast(html, onClick) {
     const wrap = document.getElementById("coopToasts");
     if (!wrap) return;
@@ -86,7 +93,7 @@
     const btn = document.getElementById("coopLocate");
     if (!btn) return;
     btn.classList.toggle("active", followMode);
-    btn.textContent = followMode ? "🧭 Слежение: ВКЛ" : "🧭 Слежение";
+    btn.innerHTML = `${svg("compass", 12)} ${followMode ? "Слежение: ВКЛ" : "Слежение"}`;
   }
 
   function setFollowMode(on, centerNow) {
@@ -100,13 +107,13 @@
   function recenterOnPlayer(userTriggered) {
     const p = getActivePlayerPos();
     if (!p) {
-      if (userTriggered) showToast("<span>🧭 Позиция персонажа пока недоступна</span>");
+      if (userTriggered) showToast(`<span>${svg("compass", 12)} Позиция персонажа пока недоступна</span>`);
       return;
     }
     if (p.in_dungeon || p.px == null || p.py == null) {
       if (userTriggered) {
         const dname = p.dungeon_name ? `<b>${p.dungeon_name}</b> (<code>${p.map_code}</code>)` : `<code>${p.map_code || "?"}</code>`;
-        showToast(`<span>🧭 Персонаж сейчас в подземелье: ${dname} — слежение продолжится автоматически при выходе.</span>`);
+        showToast(`<span>${svg("compass", 12)} Персонаж сейчас в подземелье: ${dname} — слежение продолжится автоматически при выходе.</span>`);
       }
       return;
     }
@@ -135,7 +142,7 @@
       if (playerMarker) map.removeLayer(playerMarker);
       playerMarker = L.marker(xy(px, py), {
         icon: L.divIcon({
-          html: `<div class="player-arrow" title="Игрок (Live RAM)"><svg viewBox="0 0 24 24"><path d="M12 2L19 20L12 16L5 20Z" fill="#5fb878" stroke="#0c1510" stroke-width="1.8" stroke-linejoin="round"/></svg></div>`,
+          html: `<div class="player-arrow" title="Игрок (Live RAM)"><svg viewBox="0 0 24 24"><path d="M12 2L19 20L12 16L5 20Z" fill="#e2c588" stroke="#0b0b0c" stroke-width="1.8" stroke-linejoin="round"/></svg></div>`,
           className: "",
           iconSize: [28, 28],
           iconAnchor: [14, 14],
@@ -150,11 +157,11 @@
         const curX = animCur.px ?? pos?.px ?? 0;
         const curY = animCur.py ?? pos?.py ?? 0;
         const curA = animCur.angle ?? pos?.angle ?? 0;
-        const runesTxt = (pos?.runes != null) ? ` · 🪙 ${Number(pos.runes).toLocaleString("ru-RU")}` : "";
+        const runesTxt = (pos?.runes != null) ? ` &middot; ${svg("coins", 11)} ${Number(pos.runes).toLocaleString("ru-RU")}` : "";
         return (
           `<div class="pop-cat">Live RAM (60 FPS)</div>` +
-          `<div class="pop-t">${ch?.name || "Персонаж"} (Ур. ${pos?.level ?? ch?.level ?? "?"})</div>` +
-          `<div class="pop-d">Слой: ${pos?.master || activeBase} · px:${Math.round(curX)}, py:${Math.round(curY)} · ∠ ${Math.round(curA)}°${runesTxt}</div>`
+          `<div class="pop-t">${esc(ch?.name || "Персонаж")} (Ур. ${pos?.level ?? ch?.level ?? "?"})</div>` +
+          `<div class="pop-d">Слой: ${pos?.master || activeBase} &middot; px:${Math.round(curX)}, py:${Math.round(curY)} &middot; Угол ${Math.round(curA)}&deg;${runesTxt}</div>`
         );
       });
     } else {
@@ -229,7 +236,7 @@
     if (p.master !== activeBase) return;
     playerMarker = L.marker(xy(p.px, p.py), {
       icon: L.divIcon({
-        html: `<div class="player-beacon" title="Вы здесь">★</div>`,
+        html: `<div class="player-beacon" title="Вы здесь">${svg("star", 11)}</div>`,
         className: "",
         iconSize: [22, 22],
         iconAnchor: [11, 11],
@@ -241,7 +248,7 @@
     const area = p.area_name ? `${p.area_name} · ` : "";
     playerMarker.bindPopup(
       `<div class="pop-cat">Позиция в .co2</div>` +
-      `<div class="pop-t">${ch?.name || "Персонаж"} (Ур. ${ch?.level ?? "?"})</div>` +
+      `<div class="pop-t">${esc(ch?.name || "Персонаж")} (Ур. ${ch?.level ?? "?"})</div>` +
       `<div class="pop-d">${area}Карта: ${p.map_code} · px:${p.px}, py:${p.py}</div>`
     );
   }
@@ -271,15 +278,25 @@
     const sb = ch.scadutree_blessing || 0;
     const rb = ch.revered_blessing || 0;
     const tags = [
-      { on: ws.radahn_defeated, label: "☄ Радан повержен" },
-      { on: ws.study_hall_inverted, label: "⌛ Башня перевёрнута" },
-      { on: ws.erdtree_burning, label: "🔥 Древо горит" },
-      { on: ws.frenzied_flame, label: "👁 Яростное пламя" },
+      { on: ws.radahn_defeated, label: `${svg("star", 10)} Радан повержен` },
+      { on: ws.study_hall_inverted, label: `${svg("hourglass", 10)} Башня перевёрнута` },
+      { on: ws.erdtree_burning, label: `${svg("grace", 10)} Древо горит` },
+      { on: ws.frenzied_flame, label: `${svg("eye", 10)} Яростное пламя` },
     ].filter(t => t.on);
     if (sb > 0 || rb > 0 || (typeof activeBase !== "undefined" && activeBase === "M10")) {
-      tags.unshift({ on: true, label: `🌿 Древо +${sb} · 👻 Прах +${rb}` });
+      tags.unshift({ on: true, label: `${svg("scadutree", 10)} Древо +${sb} &middot; ${svg("spirit", 10)} Прах +${rb}` });
     }
     worldEl.innerHTML = tags.map(t => `<span class="coop-tag on">${t.label}</span>`).join("");
+  }
+
+  function renderStatusTitle() {
+    const title = document.getElementById("coopStatusText");
+    if (!title || !latestState || !latestState.ok) return;
+    const ch = latestState.character || {};
+    const ramBadge = (liveRamState && liveRamState.live)
+      ? `<span class="coop-ram-tag">${svg("bolt", 10)} RAM</span>`
+      : "";
+    title.innerHTML = `Live: ${esc(ch.name || "Герой")} (Ур. ${ch.level ?? "?"})${ramBadge}`;
   }
 
   function applyState(st) {
@@ -297,18 +314,15 @@
     if (dot) dot.className = "coop-dot live";
     const ch = st.character || {};
     const nowStr = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    if (title) {
-      const ramBadge = (liveRamState && liveRamState.live) ? " · ⚡ RAM" : "";
-      title.textContent = `Live: ${ch.name || "Герой"} (Ур. ${ch.level ?? "?"})${ramBadge}`;
-    }
+    renderStatusTitle();
     if (meta) {
       const itemsDone = st.counts.items ?? 0;
       const locsDone = st.counts.locations ?? 0;
       meta.innerHTML =
         `<span title="Благодати: ${st.counts.graces}/${st.counts.graces_total} · Боссы: ${st.counts.bosses}/${st.counts.bosses_total} · Предметы: ${itemsDone}/${st.counts.items_total ?? 0} · Локации: ${locsDone}/${st.counts.locations_total ?? 0}">` +
-        `🔥 <b>${st.counts.graces}</b>/${st.counts.graces_total} · 💀 <b>${st.counts.bosses}</b>/${st.counts.bosses_total} · 🎒 <b>${itemsDone}</b>` +
+        `${svg("grace", 11)} <b>${st.counts.graces}</b>/${st.counts.graces_total} &middot; ${svg("skull", 11)} <b>${st.counts.bosses}</b>/${st.counts.bosses_total} &middot; ${svg("backpack", 11)} <b>${itemsDone}</b>` +
         `</span>` +
-        `<span>⏱ ${nowStr}</span>`;
+        `<span>${svg("clock", 11)} ${nowStr}</span>`;
     }
     const charEl = document.getElementById("coopCharStats");
     if (charEl) {
@@ -319,9 +333,9 @@
       const deathsFmt = Number(ch.deaths ?? 0).toLocaleString("ru-RU");
       const ngLabel = (ch.ng_plus && ch.ng_plus > 0) ? `NG+${ch.ng_plus}` : "NG";
       charEl.innerHTML =
-        `<span title="Текущие руны">🪙 <b id="coopRunesVal">${runesFmt}</b></span>` +
-        `<span title="Всего смертей персонажа">☠ <b>${deathsFmt}</b></span>` +
-        `<span title="Цикл прохождения">🔄 <b>${ngLabel}</b></span>`;
+        `<span title="Текущие руны">${svg("coins", 11)} <b id="coopRunesVal">${runesFmt}</b></span>` +
+        `<span title="Всего смертей персонажа">${svg("skull", 11)} <b>${deathsFmt}</b></span>` +
+        `<span title="Цикл прохождения">${svg("cycle", 11)} <b>${ngLabel}</b></span>`;
     }
 
     renderWorldTags();
@@ -351,7 +365,7 @@
         if (!prevGraces.has(gid)) {
           const m = markerById[gid];
           showToast(
-            `<span>🔥 Открыта благодать: <b>${m ? m.name : gid}</b></span><small>Показать</small>`,
+            `<span>${svg("grace", 12)} Открыта благодать: <b>${m ? m.name : gid}</b></span><small>Показать</small>`,
             () => flyToMarker(gid)
           );
         }
@@ -362,7 +376,7 @@
         if (!prevBosses.has(bid)) {
           const m = markerById[bid];
           showToast(
-            `<span>💀 Босс повержен: <b>${m ? m.name : bid}</b></span><small>Показать</small>`,
+            `<span>${svg("skull", 12)} Босс повержен: <b>${m ? m.name : bid}</b></span><small>Показать</small>`,
             () => flyToMarker(bid)
           );
         }
@@ -373,7 +387,7 @@
         if (!prevLocations.has(lid)) {
           const m = markerById[lid];
           showToast(
-            `<span>🏰 Локация открыта: <b>${m ? m.name : lid}</b></span><small>Показать</small>`,
+            `<span>${svg("castle", 12)} Локация открыта: <b>${m ? m.name : lid}</b></span><small>Показать</small>`,
             () => flyToMarker(lid)
           );
         }
@@ -387,14 +401,14 @@
       if (addedItems.length > 3) {
         const lastId = addedItems[addedItems.length - 1];
         showToast(
-          `<span>🎒 Получено предметов: <b>${addedItems.length}</b></span><small>Показать</small>`,
+          `<span>${svg("backpack", 12)} Получено предметов: <b>${addedItems.length}</b></span><small>Показать</small>`,
           () => flyToMarker(lastId)
         );
       } else {
         for (const iid of addedItems) {
           const m = markerById[iid];
           showToast(
-            `<span>🎒 Получен предмет: <b>${m ? m.name : iid}</b></span><small>Показать</small>`,
+            `<span>${svg("backpack", 12)} Получен предмет: <b>${m ? m.name : iid}</b></span><small>Показать</small>`,
             () => flyToMarker(iid)
           );
         }
@@ -409,7 +423,7 @@
             const qObj = (typeof QL !== "undefined") ? QL.find(x => x.id === qid) : null;
             const qName = qObj ? qObj.name : qid;
             showToast(
-              `<span>📜 Квест <b>${qName}</b>: шаг ${sn}</span><small>Открыть</small>`,
+              `<span>${svg("scroll", 12)} Квест <b>${qName}</b>: шаг ${sn}</span><small>Открыть</small>`,
               () => { if (qObj && typeof openQuestPanel === "function") openQuestPanel(qObj); }
             );
           }
@@ -427,12 +441,12 @@
           const prev = prevNpcs[nid];
           if (!prev) {
             showToast(
-              `<span>💬 Встречен НПС: <b>${ninfo.name}</b></span><small>Показать</small>`,
+              `<span>${svg("chat", 12)} Встречен НПС: <b>${ninfo.name}</b></span><small>Показать</small>`,
               () => flyToMarker(ninfo.marker_id)
             );
           } else if (prev.marker_id !== ninfo.marker_id) {
             showToast(
-              `<span>🧭 <b>${ninfo.name}</b> переместился: ${ninfo.stage}</span><small>Показать</small>`,
+              `<span>${svg("compass", 12)} <b>${ninfo.name}</b> переместился: ${ninfo.stage}</span><small>Показать</small>`,
               () => flyToMarker(ninfo.marker_id)
             );
           }
@@ -465,7 +479,9 @@
     if (typeof markerRefs !== "undefined") {
       markerRefs.forEach(r => {
         if (!r.isRegion) {
-          const on = !!(found[r.data.id] || autoFound[r.data.id]);
+          const on = (typeof window.isMarkerFound === "function")
+            ? window.isMarkerFound(r.data.id)
+            : !!(found[r.data.id] || autoFound[r.data.id]);
           r.marker.setIcon(divIcon(r.cat, on, r.data));
         }
       });
@@ -553,12 +569,7 @@
 
   function applyLiveRam(msg) {
     liveRamState = msg;
-    const title = document.getElementById("coopStatusText");
-    if (title && latestState && latestState.ok && latestState.character) {
-      const ch = latestState.character;
-      const ramBadge = (msg && msg.live) ? " · ⚡ RAM" : "";
-      title.textContent = `Live: ${ch.name || "Герой"} (Ур. ${ch.level ?? "?"})${ramBadge}`;
-    }
+    renderStatusTitle();
     if (msg && msg.live && msg.pos) {
       if (msg.pos.runes != null) {
         const rEl = document.getElementById("coopRunesVal");
@@ -615,8 +626,8 @@
         box.appendChild(chip);
       }
       chip.innerHTML =
-        `<a href="${data.release_url}" target="_blank" rel="noopener">⬆ Доступна версия v${data.latest} (сейчас v${data.current})</a>` +
-        `<button type="button" class="coop-update-x" title="Скрыть">✕</button>`;
+        `<a href="${data.release_url}" target="_blank" rel="noopener">${svg("up", 11)} Доступна версия v${data.latest} (сейчас v${data.current})</a>` +
+        `<button type="button" class="coop-update-x" title="Скрыть">&times;</button>`;
       const xbtn = chip.querySelector(".coop-update-x");
       if (xbtn) xbtn.onclick = () => chip.remove();
     } catch (e) {}

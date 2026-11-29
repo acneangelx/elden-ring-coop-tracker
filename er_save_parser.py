@@ -56,7 +56,7 @@ class SaveDataStore:
         self.quest_step_counts: dict[str, int] = {}
         self.item_rules: dict[str, dict[str, Any]] = {}
         self.spirit_ash_ids: set[int] = set()
-        self.altered_armor_map: dict[int, int] = {}
+        self.altered_armor_map: dict[int, set[int]] = {}
         self.location_rules: dict[str, dict[str, Any]] = {}
         self.legacy_conv: dict[str, list[dict[str, Any]]] = {}
         self.dungeon_names: dict[str, str] = {}
@@ -105,9 +105,12 @@ class SaveDataStore:
             ir = json.loads(item_rules_path.read_text(encoding="utf-8"))
             self.item_rules = ir.get("items", {})
             self.spirit_ash_ids = {int(x) for x in ir.get("spirit_ash_ids", ())}
-            self.altered_armor_map = {
-                int(k): int(v) for k, v in ir.get("altered_armor_map", {}).items()
-            }
+            sym_armor: dict[int, set[int]] = {}
+            for k, v in ir.get("altered_armor_map", {}).items():
+                ik, iv = int(k), int(v)
+                sym_armor.setdefault(ik, set()).add(iv)
+                sym_armor.setdefault(iv, set()).add(ik)
+            self.altered_armor_map = sym_armor
 
         loc_rules_path = self.base_dir / "data" / "location_rules.json"
         if loc_rules_path.exists():
@@ -207,7 +210,7 @@ def _decode_inventory_block(
     key_cap: int,
     gaitems: dict[int, tuple[int, int]],
     spirit_ash_ids: set[int],
-    altered_armor_map: dict[int, int],
+    altered_armor_map: dict[int, set[int]],
     pools: dict[str, set[int]],
 ) -> int:
     """Extract owned weapons, armor, talismans, goods/spells/spirits, and ashes of war."""
@@ -223,9 +226,8 @@ def _decode_inventory_block(
         if lvl > 0 and (raw_id - lvl) in spirit_ash_ids:
             goods_out.add(raw_id - lvl)
 
-    common_cnt = struct.unpack_from("<I", data, pos)[0]
-    pos += 4
-    for i in range(min(common_cnt, common_cap)):
+    pos += 4  # skip common_cnt and scan full capacity in case inventory has sparse gaps
+    for i in range(common_cap):
         h, qty, _ = struct.unpack_from("<III", data, pos + i * 12)
         if h == 0 or qty == 0:
             continue
@@ -247,8 +249,8 @@ def _decode_inventory_block(
                 iid = gi[0] & 0x0FFFFFFF
                 if iid:
                     armors_out.add(iid)
-                    if iid in altered_armor_map:
-                        armors_out.add(altered_armor_map[iid])
+                    for alt_id in altered_armor_map.get(iid, ()):
+                        armors_out.add(alt_id)
         elif top == 0xA0000000:
             talismans_out.add(h & 0x0FFFFFFF)
         elif top == 0xB0000000:
@@ -261,9 +263,8 @@ def _decode_inventory_block(
                     ashes_out.add(iid)
     pos += common_cap * 12
 
-    key_cnt = struct.unpack_from("<I", data, pos)[0]
-    pos += 4
-    for i in range(min(key_cnt, key_cap)):
+    pos += 4  # skip key_cnt and scan full key-item capacity
+    for i in range(key_cap):
         h, qty, _ = struct.unpack_from("<III", data, pos + i * 12)
         if h == 0 or qty == 0:
             continue
@@ -453,6 +454,7 @@ def _evaluate_quests(
 
         step_rules = rule.get("steps", {})
         direct_done: dict[int, str] = {}
+        raw_hits: dict[int, str] = {}
         optional_steps: set[int] = set()
         no_infer_steps: set[int] = set()
 
@@ -517,7 +519,16 @@ def _evaluate_quests(
                         break
             if reasons:
                 label = sr.get("label", "")
-                direct_done[sn] = f"{reasons[0]} ({label})" if label else reasons[0]
+                raw_hits[sn] = f"{reasons[0]} ({label})" if label else reasons[0]
+
+        for s_str, sr in step_rules.items():
+            sn = int(s_str)
+            if sn not in raw_hits:
+                continue
+            reqs = sr.get("requires_steps", ())
+            if reqs and not all(int(r) in raw_hits for r in reqs):
+                continue
+            direct_done[sn] = raw_hits[sn]
 
         inferred_done: dict[int, str] = {}
         if rule.get("linear_infer") and direct_done:
@@ -556,8 +567,10 @@ def read_slot_checksum(path: str, slot_idx: int = 0) -> str:
         return ""
 
 
-def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict[str, Any]:
-    """Parse a character slot from a .co2/.sl2 save file into a JSON-serializable state."""
+def parse_save_state_with_pools(
+    store: SaveDataStore, path: str, slot_idx: int = 0
+) -> tuple[dict[str, Any], dict[str, set[int]]]:
+    """Parse a character slot from a .co2/.sl2 save file into (state, inventory pools)."""
     data, mtime_ns, size = read_save_bytes(path)
     slots = list_slots(data)
     if not slots:
@@ -626,12 +639,6 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
     pos = _decode_inventory_block(
         data, pos, 0x780, 0x80, gaitems, store.spirit_ash_ids, store.altered_armor_map, pools
     )
-    # Include all 0xC0000000 ash entries in gaitem_map (e.g., equipped/slotted Ashes of War)
-    for h, (giid, _) in gaitems.items():
-        if (h & 0xF0000000) == 0xC0000000:
-            ash_raw = giid & 0x0FFFFFFF
-            if ash_raw:
-                pools["ash"].add(ash_raw)
 
     pos += 0x40 * 4
     reg_count = struct.unpack_from("<I", data, pos)[0]
@@ -663,6 +670,37 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
     except Exception:
         player_pos = None
 
+    ev = evaluate_event_flags(store, event_flags, pools)
+    state = {
+        "file": path,
+        "mtime_ns": str(mtime_ns),
+        "size": size,
+        "checksum": checksum,
+        "slots": slots,
+        "slot": slot_idx,
+        "flags_source": "co2",
+        "character": {
+            "name": name,
+            "level": level,
+            "runes": runes,
+            "deaths": total_deaths,
+            "ng_plus": clear_count if clear_count <= 99 else 0,
+            "scadutree_blessing": scadutree_blessing if scadutree_blessing <= 20 else 0,
+            "revered_blessing": revered_blessing if revered_blessing <= 10 else 0,
+            "crimson_flasks": crimson_flasks,
+            "cerulean_flasks": cerulean_flasks,
+        },
+        "player_pos": player_pos,
+        **ev,
+    }
+    return state, pools
+
+
+def evaluate_event_flags(
+    store: SaveDataStore, event_flags: bytes, pools: dict[str, set[int]]
+) -> dict[str, Any]:
+    """Evaluate all persistent graces, bosses, items, locations, quests, world state, and NPCs."""
+
     def _is_grace_unlocked(gid: int) -> bool:
         if get_event_flag(event_flags, store.bst, gid):
             return True
@@ -680,32 +718,33 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
     collected_items: list[str] = []
     for mid, irule in store.item_rules.items():
         pool = pools.get(irule.get("pool", ""), set())
+        ids = irule.get("ids", ())
+        all_ids = irule.get("all_ids", ())
         all_fl = irule.get("all_flags", ())
-        if any(iid in pool for iid in irule.get("ids", ())):
+        fls = irule.get("flags", ())
+        if ids and any(iid in pool for iid in ids):
+            collected_items.append(mid)
+        elif all_ids and all(iid in pool for iid in all_ids):
             collected_items.append(mid)
         elif all_fl and all(get_event_flag(event_flags, store.bst, fid) for fid in all_fl):
             collected_items.append(mid)
-        elif any(get_event_flag(event_flags, store.bst, fid) for fid in irule.get("flags", ())):
+        elif fls and any(get_event_flag(event_flags, store.bst, fid) for fid in fls):
             collected_items.append(mid)
     collected_items.sort()
     collected_items_set = set(collected_items)
 
     found_locations: list[str] = []
     for lid, lrule in store.location_rules.items():
-        bfs = lrule.get("boss_flags", ())
         fls = lrule.get("flags", ())
-        if bfs:
-            done = any(bid in defeated_bosses or _is_boss_defeated(bid) for bid in bfs) or any(
-                get_event_flag(event_flags, store.bst, fid) for fid in fls
-            )
-        else:
-            gfs = lrule.get("grace_flags", ())
-            its = lrule.get("items", ())
-            done = (
-                any(gf in unlocked_graces or _is_grace_unlocked(gf) for gf in gfs)
-                or any(get_event_flag(event_flags, store.bst, fid) for fid in fls)
-                or any(mid in collected_items_set for mid in its)
-            )
+        gfs = lrule.get("grace_flags", ())
+        bfs = lrule.get("boss_flags", ())
+        its = lrule.get("items", ())
+        done = (
+            any(get_event_flag(event_flags, store.bst, fid) for fid in fls)
+            or any(gf in unlocked_graces or _is_grace_unlocked(gf) for gf in gfs)
+            or any(bid in defeated_bosses or _is_boss_defeated(bid) for bid in bfs)
+            or any(mid in collected_items_set for mid in its)
+        )
         if done:
             found_locations.append(lid)
     found_locations.sort()
@@ -729,24 +768,6 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
     )
 
     return {
-        "file": path,
-        "mtime_ns": str(mtime_ns),
-        "size": size,
-        "checksum": checksum,
-        "slots": slots,
-        "slot": slot_idx,
-        "character": {
-            "name": name,
-            "level": level,
-            "runes": runes,
-            "deaths": total_deaths,
-            "ng_plus": clear_count if clear_count <= 99 else 0,
-            "scadutree_blessing": scadutree_blessing if scadutree_blessing <= 20 else 0,
-            "revered_blessing": revered_blessing if revered_blessing <= 10 else 0,
-            "crimson_flasks": crimson_flasks,
-            "cerulean_flasks": cerulean_flasks,
-        },
-        "player_pos": player_pos,
         "world_state": world_state,
         "graces": sorted(f"g{gid}" for gid in unlocked_graces),
         "bosses": defeated_boss_markers,
@@ -767,3 +788,34 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
         },
         "quests": quests,
     }
+
+
+def apply_live_event_flags(
+    store: SaveDataStore,
+    base_state: dict[str, Any],
+    pools: dict[str, set[int]],
+    live_event_flags: bytes,
+    live_runes: int | None = None,
+    live_level: int | None = None,
+) -> dict[str, Any]:
+    """Overlay live RAM event flags onto the latest .co2 state with sanity guards."""
+    if not live_event_flags or len(live_event_flags) < EVENT_FLAGS_SIZE:
+        return base_state
+    ev = evaluate_event_flags(store, live_event_flags, pools)
+    base_graces = (base_state.get("counts") or {}).get("graces", 0)
+    if base_graces > 0 and ev["counts"]["graces"] == 0 and not get_event_flag(live_event_flags, store.bst, 60000):
+        return base_state
+    merged = {**base_state, **ev, "flags_source": "ram"}
+    ch = dict(base_state.get("character") or {})
+    if live_runes is not None:
+        ch["runes"] = int(live_runes)
+    if live_level is not None and 1 <= int(live_level) <= 713:
+        ch["level"] = int(live_level)
+    merged["character"] = ch
+    return merged
+
+
+def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict[str, Any]:
+    """Parse a character slot from a .co2/.sl2 save file into a JSON-serializable state."""
+    state, _ = parse_save_state_with_pools(store, path, slot_idx)
+    return state

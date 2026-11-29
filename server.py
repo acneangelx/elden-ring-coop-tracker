@@ -22,10 +22,16 @@ from pathlib import Path
 from typing import Any
 
 import tray_app
-from er_save_parser import SaveDataStore, discover_save_files, parse_save_state, read_slot_checksum
+from er_save_parser import (
+    SaveDataStore,
+    apply_live_event_flags,
+    discover_save_files,
+    parse_save_state_with_pools,
+    read_slot_checksum,
+)
 from memory_reader import LiveMemoryManager
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/acneangelx/elden-ring-coop-tracker/releases/latest"
 GITHUB_RELEASES_URL = "https://github.com/acneangelx/elden-ring-coop-tracker/releases"
 UPDATE_CACHE_TTL = 6 * 3600
@@ -106,12 +112,14 @@ class ZipAssetStore:
 
 
 class LiveStateManager:
-    """Caches parsed save state and refreshes when mtime/size/checksum changes."""
+    """Caches parsed save state + inventory pools and overlays live RAM EventFlags."""
 
-    def __init__(self, store: SaveDataStore) -> None:
+    def __init__(self, store: SaveDataStore, live_mgr: LiveMemoryManager | None = None) -> None:
         self.store = store
+        self.live_mgr = live_mgr
         self._lock = threading.Lock()
-        self._cache: dict[tuple[str, int], tuple[int, int, str, dict[str, Any]]] = {}
+        self._cache: dict[tuple[str, int], tuple[int, int, str, dict[str, Any], dict[str, set[int]]]] = {}
+        self._ram_cache: dict[tuple[str, int], tuple[int, str, dict[str, Any]]] = {}
         self._latest_state: dict[str, Any] | None = None
 
     def latest_summary(self) -> str:
@@ -128,6 +136,30 @@ class LiveStateManager:
         saves = discover_save_files()
         return saves[0]["path"] if saves else None
 
+    def _overlay_live_ram(self, key: tuple[str, int], checksum: str, base_state: dict[str, Any], pools: dict[str, set[int]]) -> dict[str, Any]:
+        if self.live_mgr is None:
+            return base_state
+        ef_seq, ef_bytes = self.live_mgr.get_live_event_flags()
+        if not ef_bytes:
+            return base_state
+        with self._lock:
+            ram_cached = self._ram_cache.get(key)
+            if ram_cached and ram_cached[0] == ef_seq and ram_cached[1] == checksum:
+                return ram_cached[2]
+        _, live_st = self.live_mgr.snapshot()
+        pos = live_st.get("pos") or {}
+        merged = apply_live_event_flags(
+            self.store,
+            base_state,
+            pools,
+            ef_bytes,
+            live_runes=pos.get("runes"),
+            live_level=pos.get("level"),
+        )
+        with self._lock:
+            self._ram_cache[key] = (ef_seq, checksum, merged)
+        return merged
+
     def get_state(self, file_path: str | None, slot: int = 0, force: bool = False) -> dict[str, Any]:
         target = file_path or self.default_save_path()
         if not target or not os.path.exists(target):
@@ -140,6 +172,8 @@ class LiveStateManager:
 
         checksum = read_slot_checksum(target, slot)
         key = (target, slot)
+        base_state: dict[str, Any] | None = None
+        pools: dict[str, set[int]] | None = None
         if not force:
             with self._lock:
                 cached = self._cache.get(key)
@@ -149,23 +183,27 @@ class LiveStateManager:
                     and cached[1] == st.st_size
                     and cached[2] == checksum
                 ):
-                    self._latest_state = cached[3]
-                    return {"ok": True, **cached[3]}
+                    base_state = cached[3]
+                    pools = cached[4]
 
-        try:
-            state = parse_save_state(self.store, target, slot)
-        except Exception as exc:
-            return {"ok": False, "error": str(exc)}
+        if base_state is None or pools is None:
+            try:
+                base_state, pools = parse_save_state_with_pools(self.store, target, slot)
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+            with self._lock:
+                self._cache[key] = (
+                    int(base_state["mtime_ns"]),
+                    int(base_state["size"]),
+                    str(base_state.get("checksum", checksum)),
+                    base_state,
+                    pools,
+                )
 
+        out_state = self._overlay_live_ram(key, str(base_state.get("checksum", checksum)), base_state, pools)
         with self._lock:
-            self._cache[key] = (
-                int(state["mtime_ns"]),
-                int(state["size"]),
-                str(state.get("checksum", checksum)),
-                state,
-            )
-            self._latest_state = state
-        return {"ok": True, **state}
+            self._latest_state = out_state
+        return {"ok": True, **out_state}
 
 
 class TrackerHTTPHandler(SimpleHTTPRequestHandler):
@@ -277,17 +315,18 @@ class TrackerHTTPHandler(SimpleHTTPRequestHandler):
         self.send_header("Connection", "keep-alive")
         self.end_headers()
 
-        last_sig: tuple[str, int, int, str] | None = None
+        last_sig: tuple[str, int, int, str, int] | None = None
         last_ping = time.monotonic()
 
         try:
             while True:
                 target = file_path or self.state_mgr.default_save_path()
-                sig: tuple[str, int, int, str] | None = None
+                ef_seq = self.live_mgr.get_live_event_flags()[0] if self.live_mgr else 0
+                sig: tuple[str, int, int, str, int] | None = None
                 if target and os.path.exists(target):
                     try:
                         st = os.stat(target)
-                        sig = (target, st.st_mtime_ns, st.st_size, read_slot_checksum(target, slot))
+                        sig = (target, st.st_mtime_ns, st.st_size, read_slot_checksum(target, slot), ef_seq)
                     except OSError:
                         sig = None
 
@@ -304,7 +343,7 @@ class TrackerHTTPHandler(SimpleHTTPRequestHandler):
                     self.wfile.flush()
                     last_ping = time.monotonic()
 
-                time.sleep(0.8)
+                time.sleep(0.25)
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 
@@ -372,8 +411,8 @@ def main() -> None:
             return
 
     store = SaveDataStore(BASE_DIR)
-    state_mgr = LiveStateManager(store)
     live_mgr = LiveMemoryManager(hz=20)
+    state_mgr = LiveStateManager(store, live_mgr=live_mgr)
     live_mgr.start()
     zip_store = ZipAssetStore(WEB_ZIP) if (not WEB_DIR.is_dir() and WEB_ZIP.is_file()) else None
     handler = functools.partial(

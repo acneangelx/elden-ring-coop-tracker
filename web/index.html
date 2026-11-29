@@ -9,163 +9,165 @@
 <link rel="stylesheet" href="coop-sync.css" />
 <style>
   :root{
-    --bg:#0f1217; --panel:#161a22; --panel2:#1e2430; --line:#2b3342;
-    --text:#eaeef5; --muted:#95a2b8; --accent:#d9a94e; --accent-hi:#f0cf88; --good:#5fb878;
+    --bg:#0b0b0c; --panel:#121214; --panel2:#191817; --line:#2a2621; --line-hi:#3d352a;
+    --text:#e6e0d3; --muted:#938b7d; --accent:#c5a059; --accent-hi:#e2c588; --good:#8ea97d; --danger:#b55450;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;font-family:"Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--text);overflow:hidden}
   #app{display:flex;height:100%}
+  .ui-ic{display:inline-block;vertical-align:-0.15em;flex-shrink:0}
 
   #sidebar{width:336px;min-width:336px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;height:100%;transition:margin-left .25s}
   #app.sb-collapsed #sidebar{margin-left:-336px}
-  .brand{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(217,169,78,.09),transparent)}
-  .brand::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(217,169,78,.55),transparent);pointer-events:none}
+  .brand{position:relative;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px 10px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,rgba(197,160,89,.07),transparent)}
+  .brand::after{content:"";position:absolute;left:14px;right:14px;bottom:-1px;height:1px;background:linear-gradient(90deg,transparent,rgba(197,160,89,.45),transparent);pointer-events:none}
   .brand-main{min-width:0}
-  .brand h1{margin:0;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:18px;letter-spacing:1.4px;color:var(--accent-hi);font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+  .brand h1{margin:0;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:18px;letter-spacing:1.6px;color:var(--accent-hi);font-weight:700;text-shadow:0 1px 6px rgba(0,0,0,.7)}
   .brand p{margin:2px 0 0;font-size:10.5px;color:var(--muted);letter-spacing:.35px}
   .tools{padding:9px 14px 10px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
-  .maptabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:3px;gap:3px}
-  .maptab{flex:1;text-align:center;padding:6px 4px;font-size:11px;white-space:nowrap;color:var(--muted);border-radius:5px;cursor:pointer;transition:.15s}
+  .maptabs{display:flex;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:3px;gap:3px}
+  .maptab{flex:1;text-align:center;padding:6px 4px;font-size:11px;white-space:nowrap;color:var(--muted);border-radius:4px;cursor:pointer;transition:.15s}
   .maptab:hover{color:var(--text)}
-  .maptab.active{background:var(--accent);color:#1a1206;font-weight:700}
-  .search{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 10px;transition:border-color .15s}
+  .maptab.active{background:var(--accent);color:#120f0a;font-weight:700}
+  .search{display:flex;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:6px 10px;transition:border-color .15s}
   .search:focus-within{border-color:var(--accent)}
   .search input{flex:1;background:none;border:none;outline:none;color:var(--text);font-size:12.5px}
   .search input::placeholder{color:var(--muted)}
   .row{display:flex;gap:8px}
-  .btn{flex:1;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:6px 7px;font-size:11px;cursor:pointer;transition:.15s;text-align:center;white-space:nowrap}
+  .btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px;background:var(--panel2);border:1px solid var(--line);color:var(--muted);border-radius:5px;padding:6px 7px;font-size:11px;cursor:pointer;transition:.15s;text-align:center;white-space:nowrap}
   .btn:hover{border-color:var(--accent);color:var(--text)}
-  .btn.active{background:var(--accent);color:#1a1206;border-color:var(--accent);font-weight:700}
+  .btn.active{background:var(--accent);color:#120f0a;border-color:var(--accent);font-weight:700}
   .cats{flex:1;min-height:0;overflow-y:auto;padding:6px 8px 20px}
   .cats::-webkit-scrollbar{width:7px}
   .cats::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
-  .cats::-webkit-scrollbar-thumb:hover{background:#3c475c}
-  .group-h{font-size:10px;text-transform:uppercase;letter-spacing:.9px;color:var(--accent);opacity:.85;padding:10px 8px 4px;font-weight:600}
-  .cat{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:7px;cursor:pointer;user-select:none;transition:background .12s,opacity .15s}
+  .cats::-webkit-scrollbar-thumb:hover{background:var(--line-hi)}
+  .group-h{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--accent);opacity:.88;padding:10px 8px 4px;font-weight:600}
+  .cat{display:flex;align-items:center;gap:9px;padding:6px 9px;border-radius:5px;cursor:pointer;user-select:none;transition:background .12s,opacity .15s}
   .cat:hover{background:var(--panel2)}
   .cat.off{opacity:.4}
-  .cat .ic{width:23px;height:23px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:13px;flex-shrink:0}
+  .cat .ic{width:23px;height:23px;border-radius:5px;background:#171513;border:1px solid var(--cat-col,var(--accent));color:var(--cat-col,var(--accent));display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .cat .nm{flex:1;font-size:12.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cat .ct{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;flex-shrink:0}
-  .cat .ct b{color:var(--good)}
+  .cat .ct b{color:var(--accent)}
 
   #map{flex:1;height:100%;background:#070809;cursor:grab;--pin-scale:1}
   #map:active{cursor:grabbing}
   .leaflet-container{background:#070809}
   #togglebar{position:absolute;top:12px;left:348px;z-index:1000;display:flex;align-items:center;flex-wrap:wrap;gap:7px;max-width:calc(100% - 370px);transition:left .25s}
   #app.sb-collapsed #togglebar{left:12px;max-width:calc(100% - 24px)}
-  .iconbtn{background:rgba(22,26,34,.92);border:1px solid var(--line);color:var(--text);width:36px;height:36px;border-radius:8px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
+  .iconbtn{background:rgba(18,18,20,.94);border:1px solid var(--line);color:var(--text);width:36px;height:36px;border-radius:5px;cursor:pointer;font-size:16px;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(6px)}
   .iconbtn:hover{border-color:var(--accent);color:var(--accent-hi)}
 
-  .pin{display:flex;align-items:center;justify-content:center;border-radius:50%;border:2px solid #0d0f13;box-shadow:0 1px 4px rgba(0,0,0,.65);font-size:13px;transform:scale(var(--pin-scale,1));transition:transform .15s ease}
-  .pin:hover{transform:scale(calc(var(--pin-scale,1) * 1.25));z-index:9999}
-  .pin.done{filter:grayscale(1) brightness(.7);opacity:.7}
-  .qpin{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #0d0f13;box-shadow:0 1px 4px rgba(0,0,0,.6)}
-  .qpin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700}
-  .qpin.start{box-shadow:0 0 0 3px rgba(229,72,77,.45),0 1px 6px rgba(0,0,0,.7);z-index:9999}
+  .pin{display:flex;align-items:center;justify-content:center;border-radius:50%;background:#141311;border:1.5px solid var(--pin-col,var(--accent));color:var(--pin-col,var(--accent));box-shadow:0 2px 6px rgba(0,0,0,.85),inset 0 0 0 1px rgba(0,0,0,.45);transform:scale(var(--pin-scale,1));transition:transform .15s ease,border-color .15s ease}
+  .pin:hover{transform:scale(calc(var(--pin-scale,1) * 1.22));border-color:var(--accent-hi);z-index:9999}
+  .pin.done{opacity:.42;filter:grayscale(.85) brightness(.75)}
+  .qpin{display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #0b0b0c;box-shadow:0 1px 4px rgba(0,0,0,.65)}
+  .qpin span{transform:rotate(45deg);color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+  .qpin.start{box-shadow:0 0 0 3px rgba(181,84,80,.42),0 1px 6px rgba(0,0,0,.75);z-index:9999}
   .qpin.start span{font-size:13px}
-  .region-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;color:#efe2c4;font-size:13.5px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 8px #000,0 0 8px #000;pointer-events:none;opacity:var(--rl-op,.92);transition:opacity .25s}
+  .region-label{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;color:#e6dec8;font-size:13.5px;font-weight:600;letter-spacing:1.8px;text-transform:uppercase;text-shadow:0 1px 3px #000,0 0 8px #000,0 0 8px #000;pointer-events:none;opacity:var(--rl-op,.92);transition:opacity .25s}
   .quest-row .dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
   .quest-row.off{opacity:.45}
 
-  .leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border-radius:10px;border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.65)}
-  .leaflet-popup-tip{background:var(--panel);border:1px solid var(--line)}
+  .leaflet-popup-content-wrapper{background:var(--panel);color:var(--text);border-radius:6px;border:1px solid var(--line-hi);box-shadow:0 12px 30px rgba(0,0,0,.78)}
+  .leaflet-popup-tip{background:var(--panel);border:1px solid var(--line-hi)}
   .leaflet-popup-content{margin:12px 14px;font-size:13px;line-height:1.5}
-  .pop-cat{font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent);margin-bottom:3px}
-  .pop-t{font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:15.5px;font-weight:700;color:#f5ebd6;margin-bottom:5px}
+  .pop-cat{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-size:10.5px;text-transform:uppercase;letter-spacing:.6px;color:var(--accent);margin-bottom:3px}
+  .pop-t{font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:15.5px;font-weight:700;color:#efe5cf;margin-bottom:5px}
   .pop-d{color:var(--muted);margin-bottom:9px}
-  .pop-found{display:flex;align-items:center;gap:8px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:7px 10px;font-size:12.5px}
-  .pop-found.on{border-color:var(--good);color:var(--good)}
+  .pop-found{display:flex;align-items:center;gap:8px;cursor:pointer;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:7px 10px;font-size:12.5px}
+  .pop-found:hover{border-color:var(--line-hi)}
+  .pop-found.on{border-color:rgba(142,169,125,.55);color:#b8cfb0;background:rgba(142,169,125,.08)}
   .pop-head{display:flex;gap:9px;align-items:flex-start;margin-bottom:6px}
-  .pop-icon{width:44px;height:44px;border-radius:6px;background:var(--panel2);object-fit:contain;flex-shrink:0;image-rendering:auto}
+  .pop-icon{width:44px;height:44px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);object-fit:contain;flex-shrink:0;image-rendering:auto}
   .pop-head-t{flex:1;min-width:0}
-  .pop-stat{font-size:11.5px;color:#d7b471;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:5px 8px;margin:0 0 5px}
-  .pop-stat b{color:#f0e3c4;font-weight:700}
-  .pop-deals{color:#eaa99e;border-color:#5a302b;background:#2a1a17}
-  .pop-deals b{color:#ffb4a6}
-  .pop-weak{color:#a9d9a6;border-color:#2f5a32;background:#172a18}
-  .pop-weak b{color:#b9f0b0}
-  .pop-resist{color:#9aa3ad;border-color:#363b43;background:#1b1e23}
-  .pop-resist b{color:#c4ccd6}
+  .pop-stat{font-size:11.5px;color:#cbb587;background:#171614;border:1px solid var(--line);border-left:2px solid var(--accent);border-radius:4px;padding:5px 8px;margin:0 0 5px}
+  .pop-stat b{color:#ede3cc;font-weight:700}
+  .pop-deals{color:#d8a9a6;border-color:var(--line);border-left:2px solid var(--danger);background:#171614}
+  .pop-deals b{color:#efc2bf}
+  .pop-weak{color:#b6caa9;border-color:var(--line);border-left:2px solid var(--good);background:#171614}
+  .pop-weak b{color:#cfe0c3}
+  .pop-resist{color:#a8a59e;border-color:var(--line);border-left:2px solid #6e737d;background:#171614}
+  .pop-resist b{color:#cfc9be}
   .pop-tag{color:var(--muted);font-size:10px;margin-left:4px}
   .pop-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:0 0 5px}
-  .pop-grid div{display:flex;flex-direction:column;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:3px 2px;font-size:9.5px;color:var(--muted);line-height:1.3}
-  .pop-grid div b{color:#e7d9b8;font-size:11.5px;font-weight:700}
+  .pop-grid div{display:flex;flex-direction:column;align-items:center;background:#171614;border:1px solid var(--line);border-radius:4px;padding:3px 2px;font-size:9.5px;color:var(--muted);line-height:1.3}
+  .pop-grid div b{color:#e6dec8;font-size:11.5px;font-weight:700}
   .pop-sum{font-size:12px;color:var(--muted);margin-bottom:8px;line-height:1.45}
   .pop-actions{display:flex;gap:8px;align-items:stretch}
   .pop-actions .pop-found{flex:1}
-  .pop-wiki{display:flex;align-items:center;font-size:11.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:7px;padding:0 11px;white-space:nowrap}
+  .pop-wiki{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;color:var(--muted);text-decoration:none;border:1px solid var(--line);border-radius:5px;padding:0 11px;white-space:nowrap}
   .pop-wiki:hover{border-color:var(--accent);color:var(--accent)}
   .leaflet-popup-close-button{color:var(--muted)!important}
 
-  #coord{position:absolute;bottom:12px;right:12px;z-index:1000;background:rgba(22,26,34,.92);border:1px solid var(--line);color:#e8dcb9;font-size:11.5px;padding:5px 10px;border-radius:7px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,.45)}
+  #coord{position:absolute;bottom:12px;right:12px;z-index:1000;display:inline-flex;align-items:center;gap:6px;background:rgba(18,18,20,.94);border:1px solid var(--line);color:#e6dec8;font-size:11.5px;padding:5px 10px;border-radius:5px;pointer-events:none;backdrop-filter:blur(6px);box-shadow:0 4px 12px rgba(0,0,0,.55)}
   #coord:empty{display:none}
 
   /* Completion dashboard */
-  .dash{padding:10px 18px 12px;border-bottom:1px solid var(--line)}
+  .dash{padding:10px 14px 11px;border-bottom:1px solid var(--line)}
   .dash-top{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin-bottom:5px}
-  .dash-top b{color:var(--good)}
-  .dash-bar{height:7px;background:var(--panel2);border-radius:4px;overflow:hidden}
-  .dash-bar>div{height:100%;background:linear-gradient(90deg,var(--accent),var(--good));width:0;transition:width .35s}
-  .dash-sub{font-size:10.5px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+  .dash-top b{color:var(--accent-hi)}
+  .dash-bar{height:6px;background:#0c0b0a;border:1px solid #26221d;border-radius:4px;overflow:hidden}
+  .dash-bar>div{height:100%;background:linear-gradient(90deg,#8b6d34,#c5a059);width:0;transition:width .35s}
+  .dash-sub{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--muted);margin-top:5px;font-variant-numeric:tabular-nums}
 
   /* Search results dropdown */
   .search-wrap{position:relative}
-  .results{display:none;margin-top:4px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;max-height:280px;overflow-y:auto}
+  .results{display:none;margin-top:4px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;max-height:280px;overflow-y:auto}
   .results::-webkit-scrollbar{width:7px}.results::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
   .res{display:flex;align-items:center;gap:9px;padding:7px 9px;cursor:pointer;font-size:12.5px;border-bottom:1px solid var(--line)}
   .res:last-child{border-bottom:none}
   .res:hover{background:var(--panel)}
-  .res-ic{width:20px;height:20px;border-radius:5px;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0}
+  .res-ic{width:21px;height:21px;border-radius:4px;background:#171513;border:1px solid var(--cat-col,var(--accent));color:var(--cat-col,var(--accent));display:flex;align-items:center;justify-content:center;flex-shrink:0}
   .res-nm{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .res-cat{font-size:10px;color:var(--muted);flex-shrink:0}
   .res-empty{padding:9px;font-size:12px;color:var(--muted)}
 
   /* Quest tracker */
-  .qpin.done{filter:grayscale(.6) brightness(.8);opacity:.6}
-  .qpin.current{box-shadow:0 0 0 3px rgba(217,164,65,.6),0 0 11px rgba(217,164,65,.55);z-index:9000}
-  .qpin.warn{border-color:#e5a23a}
-  .pop-warn{font-size:12px;color:#e7ad4e;background:rgba(229,162,58,.12);border-left:2px solid #e5a23a;padding:5px 8px;border-radius:0 5px 5px 0;margin-bottom:8px;line-height:1.4}
-  #questPanel{--qfs:1;position:absolute;top:12px;right:12px;width:360px;max-height:calc(100% - 24px);z-index:1100;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:none;flex-direction:column;box-shadow:0 8px 28px rgba(0,0,0,.55)}
+  .qpin.done{filter:grayscale(.65) brightness(.8);opacity:.6}
+  .qpin.current{box-shadow:0 0 0 3px rgba(197,160,89,.55),0 0 11px rgba(197,160,89,.45);z-index:9000}
+  .qpin.warn{border-color:#c98f3a}
+  .pop-warn{font-size:12px;color:#d9ab59;background:rgba(197,160,89,.08);border:1px solid var(--line);border-left:2px solid #c98f3a;padding:5px 8px;border-radius:0 4px 4px 0;margin-bottom:8px;line-height:1.4}
+  #questPanel{--qfs:1;position:absolute;top:12px;right:12px;width:360px;max-height:calc(100% - 24px);z-index:1100;background:var(--panel);border:1px solid var(--line-hi);border-radius:6px;display:none;flex-direction:column;box-shadow:0 10px 30px rgba(0,0,0,.68)}
   #questPanel.open{display:flex}
   .qp-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line)}
-  .qp-title{display:flex;align-items:center;gap:8px;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:calc(15.5px*var(--qfs));font-weight:700;color:#f5ebd6;flex:1;min-width:0}
+  .qp-title{display:flex;align-items:center;gap:8px;font-family:"Palatino Linotype","Book Antiqua",Georgia,serif;font-size:calc(15.5px*var(--qfs));font-weight:700;color:#efe5cf;flex:1;min-width:0}
   .qp-dot{width:12px;height:12px;border-radius:50%;flex-shrink:0}
-  .qp-x{cursor:pointer;color:var(--muted);font-size:13px;padding:2px 7px;border-radius:5px}
+  .qp-x{cursor:pointer;color:var(--muted);font-size:16px;line-height:1;padding:2px 7px;border-radius:4px}
   .qp-x:hover{color:var(--text);background:var(--panel2)}
   .qp-tools{display:flex;align-items:center;gap:5px;flex-shrink:0}
-  .qp-fs{cursor:pointer;color:var(--muted);font-size:12px;font-weight:700;line-height:1;padding:3px 7px;border-radius:5px;border:1px solid var(--line);user-select:none}
+  .qp-fs{cursor:pointer;color:var(--muted);font-size:12px;font-weight:700;line-height:1;padding:3px 7px;border-radius:4px;border:1px solid var(--line);user-select:none}
   .qp-fs:hover{color:var(--text);background:var(--panel2);border-color:var(--accent)}
-  .qp-resize{position:absolute;left:-3px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:5;border-radius:8px}
-  .qp-resize:hover,.qp-resize:active{background:linear-gradient(90deg,rgba(217,164,65,.55),transparent)}
+  .qp-resize{position:absolute;left:-3px;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:5;border-radius:6px}
+  .qp-resize:hover,.qp-resize:active{background:linear-gradient(90deg,rgba(197,160,89,.45),transparent)}
   .qp-prog{padding:10px 14px;border-bottom:1px solid var(--line)}
   .qp-prog-top{display:flex;justify-content:space-between;font-size:calc(11.5px*var(--qfs));color:var(--muted);margin-bottom:5px}
-  .qp-prog-top b{color:var(--good)}
+  .qp-prog-top b{color:var(--accent-hi)}
   .qp-steps{flex:1;min-height:0;overflow-y:auto;padding:6px}
   .qp-steps::-webkit-scrollbar{width:7px}.qp-steps::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
-  .qs-row{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:7px;cursor:pointer}
+  .qs-row{display:flex;align-items:flex-start;gap:9px;padding:8px;border-radius:5px;cursor:pointer}
   .qs-row:hover{background:var(--panel2)}
-  .qs-row.cur{background:rgba(217,164,65,.1);box-shadow:inset 0 0 0 1px rgba(217,164,65,.4)}
+  .qs-row.cur{background:rgba(197,160,89,.08);box-shadow:inset 0 0 0 1px rgba(197,160,89,.35)}
   .qs-row.done .qs-t{text-decoration:line-through;color:var(--muted)}
-  .qs-chk{width:18px;height:18px;border-radius:5px;border:1.5px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--good);margin-top:1px}
+  .qs-chk{width:18px;height:18px;border-radius:4px;border:1.5px solid var(--line-hi);flex-shrink:0;display:flex;align-items:center;justify-content:center;color:var(--good);margin-top:1px}
   .qs-chk:hover{border-color:var(--good)}
-  .qs-chk.on{border-color:var(--good);background:rgba(95,184,120,.18)}
+  .qs-chk.on{border-color:var(--good);background:rgba(142,169,125,.15)}
   .qs-num{width:18px;height:18px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#fff;margin-top:1px}
   .qs-body{flex:1;min-width:0}
   .qs-t{font-size:calc(13.5px*var(--qfs));line-height:1.4}
-  .qs-warn{color:#e5a23a}
-  .qs-warntext{font-size:calc(12px*var(--qfs));color:#e7b75f;margin-top:4px;line-height:1.45;background:rgba(229,162,58,.1);border-left:2px solid #e5a23a;padding:4px 7px;border-radius:0 4px 4px 0}
+  .qs-warn{color:#c98f3a}
+  .qs-warntext{font-size:calc(12px*var(--qfs));color:#d9ab59;margin-top:4px;line-height:1.45;background:rgba(197,160,89,.08);border-left:2px solid #c98f3a;padding:4px 7px;border-radius:0 4px 4px 0}
   .qs-desc{font-size:calc(13px*var(--qfs));color:var(--text);opacity:.86;margin-top:4px;line-height:1.5}
   .qs-row.done .qs-desc{opacity:.5}
-  .qp-notes{margin:2px 4px 9px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:7px;font-size:calc(13px*var(--qfs));color:var(--text);opacity:.9;line-height:1.6}
+  .qp-notes{margin:2px 4px 9px;padding:10px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:5px;font-size:calc(13px*var(--qfs));color:var(--text);opacity:.9;line-height:1.6}
   .qp-notes-h{font-size:calc(10.5px*var(--qfs));text-transform:uppercase;letter-spacing:.6px;color:var(--accent);margin-bottom:5px}
-  .qp-prereq{margin-top:8px;padding:6px 9px;font-size:calc(12px*var(--qfs));color:#e7b75f;background:rgba(229,162,58,.1);border-left:2px solid #e5a23a;border-radius:0 4px 4px 0;line-height:1.5}
-  .qs-reward{font-size:calc(12px*var(--qfs));color:#9fd0a0;margin-top:4px;line-height:1.45}
+  .qp-prereq{margin-top:8px;padding:6px 9px;font-size:calc(12px*var(--qfs));color:#d9ab59;background:rgba(197,160,89,.08);border-left:2px solid #c98f3a;border-radius:0 4px 4px 0;line-height:1.5}
+  .qs-reward{font-size:calc(12px*var(--qfs));color:#b8cfb0;margin-top:4px;line-height:1.45}
   .qs-row.done .qs-reward{opacity:.6}
   .qs-layer{font-size:9px;color:var(--muted);background:var(--panel2);border:1px solid var(--line);border-radius:4px;padding:2px 5px;white-space:nowrap;align-self:center}
   @media(max-width:640px){
     #sidebar{position:absolute;z-index:1100;height:100%}
-    #questPanel{width:auto!important;left:0;right:0;bottom:0;top:auto;height:50%;max-height:50%;border-radius:14px 14px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.5)}
+    #questPanel{width:auto!important;left:0;right:0;bottom:0;top:auto;height:50%;max-height:50%;border-radius:10px 10px 0 0;box-shadow:0 -6px 24px rgba(0,0,0,.6)}
     .qp-resize{display:none}
     #togglebar{left:auto;right:10px;z-index:1200}
     #app.sb-collapsed #togglebar{left:10px;right:auto}
@@ -182,13 +184,13 @@
         <p>Интерактивная карта · Seamless Co-op (.co2)</p>
       </div>
       <div class="brand-menu-wrap">
-        <button type="button" class="gear-btn" id="settingsBtn" title="Настройки, экспорт и сброс">⚙</button>
+        <button type="button" class="gear-btn" id="settingsBtn" title="Настройки, экспорт и сброс"><svg class="ui-ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.6 1.6 0 0 0-1.4 1Z"/></svg></button>
         <div class="gear-menu" id="settingsMenu">
-          <button type="button" class="gear-item" id="exportBtn">📤 Экспорт прогресса</button>
-          <button type="button" class="gear-item" id="importBtn">📥 Импорт прогресса</button>
-          <button type="button" class="gear-item" id="shareBtn">🔗 Ссылка на позицию</button>
+          <button type="button" class="gear-item" id="exportBtn"><svg class="ui-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8 12 3 7 8"/><path d="M12 3v12"/></svg> Экспорт прогресса</button>
+          <button type="button" class="gear-item" id="importBtn"><svg class="ui-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg> Импорт прогресса</button>
+          <button type="button" class="gear-item" id="shareBtn"><svg class="ui-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1.2 1.2"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1.2-1.2"/></svg> Ссылка на позицию</button>
           <div class="gear-sep"></div>
-          <button type="button" class="gear-item danger" id="reset">🗑 Сбросить отметки</button>
+          <button type="button" class="gear-item danger" id="reset"><svg class="ui-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg> Сбросить отметки</button>
         </div>
         <input type="file" id="importFile" accept="application/json" style="display:none">
       </div>
@@ -205,16 +207,16 @@
         <select class="coop-select" id="coopSlotSel" title="Слот персонажа" style="max-width:130px"></select>
       </div>
       <div class="coop-actions">
-        <div class="btn" id="coopLocate" title="Автоматически центрировать карту на игроке с сохранением масштаба и фильтров">🧭 Слежение</div>
-        <div class="btn" id="coopGracesOnly" title="Оставить на карте только точки благодати и названия регионов">🔥 Благодати</div>
-        <div class="btn" id="coopSyncNow" title="Перечитать сохранение вручную">↻ Обновить</div>
+        <div class="btn" id="coopLocate" title="Автоматически центрировать карту на игроке с сохранением масштаба и фильтров"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><polygon points="15.8,8.2 13.7,13.7 8.2,15.8 10.3,10.3"/></svg> Слежение</div>
+        <div class="btn" id="coopGracesOnly" title="Оставить на карте только точки благодати и названия регионов"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2.5c.8 3.2 2.1 5.1 5 6.2-2.9 1.1-4.2 3-5 6.3-.8-3.3-2.1-5.2-5-6.3 2.9-1.1 4.2-3 5-6.2Z" fill="currentColor" fill-opacity="0.22"/><path d="M12 16v5"/><path d="M7 20.5c1.5-1.1 3.2-1.5 5-1.5s3.5.4 5 1.5"/></svg> Благодати</div>
+        <div class="btn" id="coopSyncNow" title="Перечитать сохранение вручную"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.5-3.2L3 10"/><path d="M3 4v6h6"/><path d="M4 13a8 8 0 0 0 14.5 3.2L21 14"/><path d="M21 20v-6h-6"/></svg> Обновить</div>
       </div>
       <div class="coop-world" id="coopWorld"></div>
     </div>
     <div class="dash">
       <div class="dash-top"><span>Прогресс</span><span><b id="dashPct">0%</b></span></div>
       <div class="dash-bar"><div id="dashFill"></div></div>
-      <div class="dash-sub" id="dashSub">🔥 0/0 · 💀 0/0</div>
+      <div class="dash-sub" id="dashSub">0/0 &middot; 0/0</div>
     </div>
     <div class="tools">
       <div class="maptabs" id="maptabs">
@@ -224,16 +226,16 @@
       </div>
       <div class="search-wrap">
         <div class="search">
-          <span style="color:var(--muted);margin-right:7px">🔍</span>
+          <span style="color:var(--muted);margin-right:7px;display:inline-flex;align-items:center"><svg class="ui-ic" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m20 20-4.2-4.2"/></svg></span>
           <input id="search" placeholder="Поиск локаций, благодати, боссов, предметов…" autocomplete="off">
         </div>
         <div id="results" class="results"></div>
       </div>
     </div>
     <div class="sb-tabs" id="sbTabs">
-      <button type="button" class="sb-tab active" data-tab="markers">📍 Метки</button>
-      <button type="button" class="sb-tab" data-tab="quests">📜 Квесты <span class="sb-tab-ct" id="sbQuestCt"></span></button>
-      <button type="button" class="sb-tab" data-tab="regions">🗺 Регионы</button>
+      <button type="button" class="sb-tab active" data-tab="markers"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s6-5.6 6-10.5a6 6 0 1 0-12 0C6 15.4 12 21 12 21Z"/><circle cx="12" cy="10.5" r="2"/></svg> Метки</button>
+      <button type="button" class="sb-tab" data-tab="quests"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4h11a2 2 0 0 1 2 2v11a3 3 0 0 1-3 3H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M9 9h7M9 13h7M9 17h4"/></svg> Квесты <span class="sb-tab-ct" id="sbQuestCt"></span></button>
+      <button type="button" class="sb-tab" data-tab="regions"><svg class="ui-ic" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z"/><path d="M9 4v13.5M15 6.5V20"/></svg> Регионы</button>
     </div>
     <div class="sb-pane active" id="pane-markers">
       <div class="pane-bar">
@@ -254,7 +256,7 @@
 
   <div id="map"></div>
   <div id="togglebar">
-    <button class="iconbtn" id="sbToggle" title="Скрыть/показать панель">☰</button>
+    <button class="iconbtn" id="sbToggle" title="Скрыть/показать панель"><svg class="ui-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     <div id="mapFilterChips" class="map-chips"></div>
   </div>
   <div id="coord"></div>
@@ -263,6 +265,7 @@
 </div>
 
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="ui-icons.js"></script>
 <script src="markers.js"></script>
 <script src="bossdata.js"></script>
 <script src="quests.js"></script>
@@ -333,9 +336,16 @@ document.querySelectorAll(".maptab").forEach(t => t.onclick = () => switchBase(t
 
 /* ---- Progress (localStorage + Live .co2 Auto-Sync) ---- */
 const SAVE_KEY = "er-map-found-v2";
+const OVERRIDE_KEY = "er-map-override-v1";
 let found = JSON.parse(localStorage.getItem(SAVE_KEY) || "{}");
+let manualOverride = (function(){ try{ return JSON.parse(localStorage.getItem(OVERRIDE_KEY) || "{}"); }catch(e){ return {}; } })();
 const saveFound = () => localStorage.setItem(SAVE_KEY, JSON.stringify(found));
-const isMarkerFound = id => !!(found[id] || (window.COOP_AUTO && window.COOP_AUTO.isMarkerFound(id)));
+const saveOverride = () => { try{ localStorage.setItem(OVERRIDE_KEY, JSON.stringify(manualOverride)); }catch(e){} };
+const isMarkerFound = id => {
+  if (Object.prototype.hasOwnProperty.call(manualOverride, id)) return !!manualOverride[id];
+  return !!(found[id] || (window.COOP_AUTO && window.COOP_AUTO.isMarkerFound(id)));
+};
+window.isMarkerFound = isMarkerFound;
 
 /* ---- State ---- */
 const catState = {};
@@ -391,8 +401,8 @@ const groups = {};
 CATEGORIES.forEach(c => { (groups[c.group] ||= []).push(c); });
 
 function pinHtml(cat, isDone, d){
-  const condTag = (d && d.cond) ? `<span class="pin-cond" title="${d.cond}">🌙</span>` : "";
-  return `<div class="pin ${isDone?'done':''}" style="background:${cat.color};width:24px;height:24px">${cat.icon}${condTag}</div>`;
+  const condTag = (d && d.cond) ? `<span class="pin-cond" title="${d.cond}">${uiSvg("moon", 9)}</span>` : "";
+  return `<div class="pin ${isDone?'done':''}" style="--pin-col:${cat.color};width:24px;height:24px">${catSvg(cat.id, 14)}${condTag}</div>`;
 }
 function divIcon(cat, isDone, d){
   return L.divIcon({ html: pinHtml(cat, isDone, d), className:"", iconSize:[24,24], iconAnchor:[12,12], popupAnchor:[0,-14] });
@@ -406,7 +416,7 @@ function makeMarker(d){
   const isRegion = d.cat === "region";
   const m = isRegion
     ? L.marker(xy(d.px, d.py), { icon: regionIcon(d.name), interactive:false, keyboard:false })
-    : L.marker(xy(d.px, d.py), { icon: divIcon(cat, isMarkerFound(d.id), d), title: d.cond ? `${d.name} (🌙 ${d.cond})` : d.name });
+    : L.marker(xy(d.px, d.py), { icon: divIcon(cat, isMarkerFound(d.id), d), title: d.cond ? `${d.name} (${d.cond})` : d.name });
   if(!isRegion){
     m.bindPopup(() => popupHtml(d, cat), { closeButton:true, minWidth: 220 });
     m.on("popupopen", () => bindPopup(d, cat, m));
@@ -415,9 +425,14 @@ function makeMarker(d){
   markerRefs.push(ref);
   return ref;
 }
-const DMG_ICON = { physical:"🗡️", strike:"🔨", slash:"🪓", pierce:"🏹", magic:"🔮", fire:"🔥", lightning:"⚡", holy:"✨", bleed:"🩸", frostbite:"❄️", poison:"🟣", "scarlet rot":"🦠", madness:"🌀", sleep:"💤", death:"💀" };
+const DMG_ICON = {
+  physical:"dmg_physical", strike:"dmg_strike", slash:"dmg_slash", pierce:"dmg_pierce",
+  magic:"dmg_magic", fire:"dmg_fire", lightning:"dmg_lightning", holy:"dmg_holy",
+  bleed:"dmg_bleed", frostbite:"dmg_frostbite", poison:"dmg_poison",
+  "scarlet rot":"dmg_rot", madness:"dmg_madness", sleep:"dmg_sleep", death:"dmg_death"
+};
 const DMG_LABEL = { physical:"Физический", strike:"Дробящий", slash:"Рубящий", pierce:"Колющий", magic:"Магия", fire:"Огонь", lightning:"Молния", holy:"Святой", bleed:"Кровотечение", frostbite:"Обморожение", poison:"Яд", "scarlet rot":"Алая гниль", madness:"Безумие", sleep:"Сон", death:"Смерть" };
-function dmgChips(arr){ return (arr||[]).map(k => `${DMG_ICON[k]||"•"} ${DMG_LABEL[k]||k}`).join(" · "); }
+function dmgChips(arr){ return (arr||[]).map(k => `${DMG_ICON[k] ? uiSvg(DMG_ICON[k], 11) + " " : ""}${DMG_LABEL[k]||k}`).join(" · "); }
 function bossInfo(name){ if(!window.BOSS_INFO) return null; return BOSS_INFO[name] || BOSS_INFO[name.replace(/\s*\(.*\)$/, "")] || null; }
 function itemMeta(d, catId){
   const key = d.en || d.name;
@@ -457,12 +472,14 @@ function itemMeta(d, catId){
 }
 const COLLECTIBLE_CATS = { weapon:1, shield:1, ammo:1, armor:1, talisman:1, sorcery:1, incantation:1, spell:1, ash:1, spirit:1, tear:1, golden:1, larval:1, memory:1, crystal:1, greatrune:1, whetblade:1, scadutree:1, revered:1 };
 const NPC_STATUS_HTML = {
-  alive: '<span class="pop-npc-status alive">🕊 Жив</span>',
-  hostile: '<span class="pop-npc-status hostile">⚔ Враждебен</span>',
-  dead: '<span class="pop-npc-status dead">💀 Погиб</span>',
+  alive: `<span class="pop-npc-status alive">${uiSvg("peace", 11)} Жив</span>`,
+  hostile: `<span class="pop-npc-status hostile">${uiSvg("sword", 11)} Враждебен</span>`,
+  dead: `<span class="pop-npc-status dead">${uiSvg("skull", 11)} Погиб</span>`,
 };
 function popupHtml(d, cat){
   const autoOn = !!(window.COOP_AUTO && window.COOP_AUTO.isMarkerFound(d.id));
+  const hasOvr = Object.prototype.hasOwnProperty.call(manualOverride, d.id);
+  const isOverriddenOff = autoOn && hasOvr && !manualOverride[d.id];
   const on = isMarkerFound(d.id);
   const m = itemMeta(d, cat.id);
   const wiki = d.w
@@ -472,36 +489,42 @@ function popupHtml(d, cat){
   if(cat.id==='boss'){
     const bi = bossInfo(d.en || d.name);
     const drops = (window.BOSS_DROPS_BY_ID && window.BOSS_DROPS_BY_ID[d.id]) || (bi && bi.drops);
-    if(drops) bossHtml += `<div class="pop-stat pop-drops">🎁 <b>Награда:</b> ${drops}</div>`;
+    if(drops) bossHtml += `<div class="pop-stat pop-drops">${uiSvg("gift", 12)} <b>Награда:</b> ${drops}</div>`;
     if(bi){
       if(bi.deals && bi.deals.length) bossHtml += `<div class="pop-stat pop-deals"><b>Урон</b> ${dmgChips(bi.deals)}</div>`;
       if(bi.weak && bi.weak.length) bossHtml += `<div class="pop-stat pop-weak"><b>Уязвимость</b> ${dmgChips(bi.weak)}</div>`;
       if(bi.resist && bi.resist.length) bossHtml += `<div class="pop-stat pop-resist"><b>Сопротивление</b> ${dmgChips(bi.resist)}</div>`;
-      if(bi.note) bossHtml += `<div class="pop-sum">🛡 ${bi.note}</div>`;
+      if(bi.note) bossHtml += `<div class="pop-sum">${uiSvg("shield", 12)} ${bi.note}</div>`;
     }
   }
   const npcInfo = ((cat.id==='npc' || cat.id==='merchant') && window.COOP_AUTO && window.COOP_AUTO.getActiveNpc) ? window.COOP_AUTO.getActiveNpc(d.id) : null;
   const npcBadge = npcInfo ? (NPC_STATUS_HTML[npcInfo.status] || "") : "";
-  const npcStageHtml = npcInfo ? `<div class="pop-stat pop-npc-stage">🧭 <b>Текущий этап:</b> ${npcInfo.stage}</div>` : "";
-  const questBtnHtml = (npcInfo && npcInfo.quest_id) ? `<button type="button" class="pop-quest-btn" data-qid="${npcInfo.quest_id}">📜 Квест</button>` : "";
-  const condHtml = d.cond ? `<div class="pop-stat pop-cond">🌙 Условие появления: <b>${d.cond}</b></div>` : "";
-  const fallbackDesc = (cat.id === 'boss' && !m.statHtml && d.desc) ? `<div class="pop-stat">🪙 <b>${d.desc}</b></div>` : "";
+  const npcStageHtml = npcInfo ? `<div class="pop-stat pop-npc-stage">${uiSvg("compass", 12)} <b>Текущий этап:</b> ${npcInfo.stage}</div>` : "";
+  const questBtnHtml = (npcInfo && npcInfo.quest_id) ? `<button type="button" class="pop-quest-btn" data-qid="${npcInfo.quest_id}">${uiSvg("scroll", 12)} Квест</button>` : "";
+  const condHtml = d.cond ? `<div class="pop-stat pop-cond">${uiSvg("moon", 12)} Условие появления: <b>${d.cond}</b></div>` : "";
+  const fallbackDesc = (cat.id === 'boss' && !m.statHtml && d.desc) ? `<div class="pop-stat">${uiSvg("coins", 12)} <b>${d.desc}</b></div>` : "";
   const descHtml = (d.desc && cat.id !== 'boss')
-    ? (COLLECTIBLE_CATS[cat.id] ? `<div class="pop-d pop-hint">📍 <b>Как получить:</b> ${d.desc}</div>` : `<div class="pop-d">${d.desc}</div>`)
+    ? (COLLECTIBLE_CATS[cat.id] ? `<div class="pop-d pop-hint">${uiSvg("pin", 12)} <b>Как получить:</b> ${d.desc}</div>` : `<div class="pop-d">${d.desc}</div>`)
     : "";
+  const autoBadgeHtml = isOverriddenOff
+    ? '<span class="auto-badge muted">Скрыто .co2</span>'
+    : (autoOn ? `<span class="auto-badge">${uiSvg("bolt", 10)} .co2</span>` : '');
+  const foundText = isOverriddenOff
+    ? 'Скрыто вручную (вернуть)'
+    : (autoOn && on ? 'Открыто в .co2' : (on ? 'Найдено' : 'Отметить найденным'));
   return `
     <div class="pop-head">${m.iconHtml}
       <div class="pop-head-t">
-        <div class="pop-cat">${cat.icon} ${cat.name}${autoOn ? '<span class="auto-badge">⚡ .co2</span>' : ''}${npcBadge}</div>
+        <div class="pop-cat">${catSvg(cat.id, 12)} <span>${cat.name}</span>${autoBadgeHtml}${npcBadge}</div>
         <div class="pop-t">${d.name}</div>
       </div>
     </div>
     ${m.statHtml}${fallbackDesc}${condHtml}${npcStageHtml}${m.sumHtml}${bossHtml}
     ${descHtml}
     <div class="pop-actions">
-      <div class="pop-found ${on?'on':''}" data-id="${d.id}"><span>${on?'✓':'○'}</span><span>${autoOn ? 'Открыто в .co2' : (on?'Найдено':'Отметить найденным')}</span></div>
+      <div class="pop-found ${on?'on':''}" data-id="${d.id}">${uiSvg(on ? "check" : "circle", 13)}<span>${foundText}</span></div>
       ${questBtnHtml}
-      <a class="pop-wiki" href="${wiki}" target="_blank" rel="noopener">Wiki ↗</a>
+      <a class="pop-wiki" href="${wiki}" target="_blank" rel="noopener">Wiki &#8599;</a>
     </div>`;
 }
 function bindPopup(d, cat, m){
@@ -514,10 +537,22 @@ function bindPopup(d, cat, m){
   const el = document.querySelector(`.pop-found[data-id="${d.id}"]`);
   if(!el) return;
   el.onclick = () => {
-    if(found[d.id]) delete found[d.id]; else found[d.id]=1;
+    const autoOn = !!(window.COOP_AUTO && window.COOP_AUTO.isMarkerFound(d.id));
+    const target = !isMarkerFound(d.id);
+    if (target === autoOn) {
+      delete manualOverride[d.id];
+      delete found[d.id];
+    } else if (autoOn) {
+      manualOverride[d.id] = false;
+      delete found[d.id];
+    } else {
+      delete manualOverride[d.id];
+      found[d.id] = 1;
+    }
     saveFound();
+    saveOverride();
     const ref = markerRefs.find(r=>r.data.id===d.id);
-    ref.marker.setIcon(divIcon(cat, isMarkerFound(d.id), d));
+    if(ref) ref.marker.setIcon(divIcon(cat, isMarkerFound(d.id), d));
     m.setPopupContent(popupHtml(d,cat));
     bindPopup(d,cat,m);
     refreshCounts();
@@ -577,7 +612,7 @@ Object.keys(groups).forEach(gName => {
     const pill = cat.id === "npc"
       ? `<button type="button" class="npc-mode-pill" id="npcModeBtn" title="Живые: только встреченные НПС в текущей локации. Все: все позиции квестовых НПС на карте.">Живые</button>`
       : "";
-    row.innerHTML = `<div class="ic" style="background:${cat.color}">${cat.icon}</div>
+    row.innerHTML = `<div class="ic" style="--cat-col:${cat.color};color:${cat.color}">${catSvg(cat.id, 13)}</div>
       <div class="nm">${cat.name}</div>${pill}<div class="ct" id="ct-${cat.id}"></div>`;
     if (cat.id === "npc") {
       const btn = row.querySelector("#npcModeBtn");
@@ -602,19 +637,19 @@ function renderMapChips(){
   if(!wrap) return;
   const chips = [];
   if(activeRegion){
-    chips.push({ key:"reg", label:`🗺 ${activeRegion}` });
+    chips.push({ key:"reg", label:`${uiSvg("map", 12)} ${activeRegion}` });
   }
   if(hideFound){
-    chips.push({ key:"hf", label:"👁 Скрыть найденное" });
+    chips.push({ key:"hf", label:`${uiSvg("eye", 12)} Скрыть найденное` });
   }
   const shownQuests = (typeof QL !== "undefined" && typeof questState !== "undefined")
     ? QL.filter(q => questState[q.id]).length
     : 0;
   if(shownQuests > 0){
-    chips.push({ key:"quests", label:`📜 Квестов: ${shownQuests}` });
+    chips.push({ key:"quests", label:`${uiSvg("scroll", 12)} Квестов: ${shownQuests}` });
   }
   wrap.innerHTML = chips.map(c =>
-    `<button type="button" class="map-chip" data-chip="${c.key}" title="Сбросить фильтр">${c.label} <span>✕</span></button>`
+    `<button type="button" class="map-chip" data-chip="${c.key}" title="Сбросить фильтр">${c.label} <span>&times;</span></button>`
   ).join("");
   wrap.querySelectorAll(".map-chip").forEach(btn => {
     btn.onclick = () => {
@@ -652,7 +687,7 @@ function renderRegionPanel(){
   const strip = document.getElementById("regActiveStrip");
   if(strip){
     strip.innerHTML = activeRegion
-      ? `<span>Фильтр: <b>${activeRegion}</b></span><button type="button" class="reg-chip" id="regClearBtn" title="Сбросить фильтр региона">Сбросить ✕</button>`
+      ? `<span>Фильтр: <b>${activeRegion}</b></span><button type="button" class="reg-chip" id="regClearBtn" title="Сбросить фильтр региона">Сбросить &times;</button>`
       : "";
     strip.style.display = activeRegion ? "flex" : "none";
     const clr = document.getElementById("regClearBtn");
@@ -677,7 +712,7 @@ function renderRegionPanel(){
     return `<div class="${cls}" data-reg="${reg}">` +
       `<div class="reg-row-top"><span class="reg-nm">${reg}</span><span class="reg-pct">${pct}%</span></div>` +
       `<div class="reg-bar"><div style="width:${pct}%"></div></div>` +
-      `<div class="reg-meta">🔥 ${gDone}/${gr.length} · 💀 ${bDone}/${bs.length}</div>` +
+      `<div class="reg-meta">${uiSvg("grace", 11)} ${gDone}/${gr.length} &middot; ${uiSvg("skull", 11)} ${bDone}/${bs.length}</div>` +
       `</div>`;
   }).join("");
   rp.querySelectorAll(".reg-row").forEach(el => {
@@ -755,7 +790,7 @@ function refreshCounts(){
   if(dashTitle) dashTitle.textContent = activeRegion ? `Прогресс · ${activeRegion}` : "Прогресс";
   document.getElementById("dashFill").style.width = p + "%";
   document.getElementById("dashPct").textContent = p + "%";
-  document.getElementById("dashSub").textContent = `🔥 ${gDone}/${gr.length} · 💀 ${bDone}/${bs.length}`;
+  document.getElementById("dashSub").innerHTML = `${uiSvg("grace", 11)} ${gDone}/${gr.length} &middot; ${uiSvg("skull", 11)} ${bDone}/${bs.length}`;
   renderRegionPanel();
 }
 refreshCounts();
@@ -773,10 +808,12 @@ document.getElementById("allOn").onclick  = () => setAll(true);
 document.getElementById("allOff").onclick = () => setAll(false);
 document.getElementById("reset").onclick = () => {
   closeSettingsMenu();
-  if(!confirm("Сбросить все ручные отметки «найдено»?")) return;
+  if(!confirm("Сбросить все ручные отметки и скрытия?")) return;
   found = {}; saveFound();
+  manualOverride = {}; saveOverride();
   markerRefs.forEach(r => { if (!r.isRegion) r.marker.setIcon(divIcon(r.cat, isMarkerFound(r.data.id), r.data)); });
   refreshCounts();
+  if(hideFound) rebuildCluster();
 };
 document.getElementById("sbToggle").onclick = () => {
   document.getElementById("app").classList.toggle("sb-collapsed");   // position handled by CSS (desktop + mobile)
@@ -820,9 +857,9 @@ document.getElementById("shareBtn").onclick = async () => {
   const [px,py] = fromLatLng(map.getCenter());
   location.hash = `${activeBase}/${px}/${py}/${map.getZoom().toFixed(2)}`;
   const btn = document.getElementById("shareBtn");
-  try{ await navigator.clipboard.writeText(location.href); btn.textContent = "✓ Ссылка скопирована"; }
-  catch(e){ btn.textContent = "🔗 Ссылка в URL"; }
-  setTimeout(() => btn.textContent = "🔗 Ссылка на позицию", 1400);
+  try{ await navigator.clipboard.writeText(location.href); btn.innerHTML = `${uiSvg("check", 13)} Ссылка скопирована`; }
+  catch(e){ btn.innerHTML = `${uiSvg("link", 13)} Ссылка в URL`; }
+  setTimeout(() => btn.innerHTML = `${uiSvg("link", 13)} Ссылка на позицию`, 1400);
 };
 
 /* ---- Restore saved filters + shared view ---- */
@@ -880,7 +917,7 @@ function renderResults(){
     if(!cat) return;
     const item = document.createElement("div"); item.className="res";
     const mapBadge = d.master !== activeBase ? `<span class="res-map">${baseLabel(d.master)}</span>` : "";
-    item.innerHTML = `<span class="res-ic" style="background:${cat.color}">${cat.icon}</span>`+
+    item.innerHTML = `<span class="res-ic" style="--cat-col:${cat.color};color:${cat.color}">${catSvg(cat.id, 12)}</span>`+
       `<span class="res-nm">${d.name}</span>${mapBadge}<span class="res-cat">${cat.name}</span>`;
     item.onmousedown = (e) => {            // mousedown fires before the input's blur
       e.preventDefault();
@@ -913,7 +950,7 @@ map.on("mousemove", e => {
     const dx = px - grs[i].px, dy = py - grs[i].py, d2 = dx*dx + dy*dy;
     if(d2 < bestD2){ bestD2 = d2; best = grs[i]; }
   }
-  coordEl.textContent = (best && bestD2 <= 1600 * 1600) ? `🗺 ${best.reg}` : "";
+  coordEl.innerHTML = (best && bestD2 <= 1600 * 1600) ? `${uiSvg("map", 12)} ${best.reg}` : "";
 });
 map.on("mouseout", () => { coordEl.textContent = ""; });
 
@@ -937,25 +974,30 @@ function isDone(id,n){
 function qProgress(q){ return { t:q.steps.length, d:q.steps.filter(s=>isDone(q.id,s.n)).length }; }
 function currentN(q){ const s = q.steps.find(s=>!isDone(q.id,s.n)); return s ? s.n : 0; }   // first incomplete step
 function baseLabel(m){ return m==='M01'?'Подземелья':(m==='M10'?'Земли Теней':'Междуземье'); }
-const KIND = { item:"📦 Предмет", boss:"💀 Босс", npc:"🧙 NPC", grace:"📍 Место" };
+const KIND = {
+  item:`${uiSvg("box", 12)} Предмет`,
+  boss:`${uiSvg("skull", 12)} Босс`,
+  npc:`${uiSvg("npc", 12)} NPC`,
+  grace:`${uiSvg("pin", 12)} Место`
+};
 
 function qIcon(color, n, st){
-  const bg = st.done ? "#39414f" : (st.start ? "#e5484d" : color);
+  const bg = st.done ? "#2f2c27" : (st.start ? "#b55450" : color);
   const sz = st.start ? 28 : 22;
   const cls = ["qpin"]; if(st.start)cls.push("start"); if(st.done)cls.push("done"); if(st.current)cls.push("current"); if(st.warn)cls.push("warn");
   return L.divIcon({
-    html: `<div class="${cls.join(' ')}" style="background:${bg};width:${sz}px;height:${sz}px"><span>${st.done?'✓':n}</span></div>`,
+    html: `<div class="${cls.join(' ')}" style="background:${bg};width:${sz}px;height:${sz}px"><span>${st.done?uiSvg("check", 11):n}</span></div>`,
     className:"", iconSize:[sz,sz], iconAnchor:[sz/2, sz-2], popupAnchor:[0,-(sz-4)],
   });
 }
 function stepPopup(q, s){
   const done = isDone(q.id, s.n), start = s.n===1;
-  return `<div class="pop-cat" style="color:${start?'#e5484d':q.color}">${start?'▶ НАЧАЛО · ':''}${q.name}</div>`+
+  return `<div class="pop-cat" style="color:${start?'#d9736e':q.color}">${start?uiSvg("flag", 11)+' НАЧАЛО · ':''}${q.name}</div>`+
     `<div class="pop-t">Шаг ${s.n}: ${s.title}</div>`+
-    (s.warn ? `<div class="pop-warn">⚠ ${s.warn}</div>` : "")+
+    (s.warn ? `<div class="pop-warn">${uiSvg("warn", 12)} ${s.warn}</div>` : "")+
     (s.desc ? `<div class="pop-d">${s.desc}</div>` : "")+
-    `<div style="font-size:11px;color:var(--muted);margin:6px 0">${KIND[s.kind]||""}</div>`+
-    `<div class="pop-found ${done?'on':''}" data-qd="${q.id}#${s.n}"><span>${done?'✓':'○'}</span><span>${done?'Шаг выполнен':'Отметить выполненным'}</span></div>`;
+    `<div style="font-size:11px;color:var(--muted);margin:6px 0;display:flex;align-items:center;gap:5px">${KIND[s.kind]||""}</div>`+
+    `<div class="pop-found ${done?'on':''}" data-qd="${q.id}#${s.n}">${uiSvg(done?"check":"circle", 13)}<span>${done?'Шаг выполнен':'Отметить выполненным'}</span></div>`;
 }
 function renderQuest(q){
   if (questLayers[q.id]) {
@@ -1040,30 +1082,30 @@ function fillPanel(q){
   const visibleSteps = hideFound ? q.steps.filter(s => !isDone(q.id, s.n)) : q.steps;
   const hiddenCnt = q.steps.length - visibleSteps.length;
   const hiddenNote = (hideFound && hiddenCnt > 0)
-    ? `<div class="qp-hidden-note">${visibleSteps.length ? `Скрыто выполненных шагов: <b>${hiddenCnt}</b> (фильтр «Скрыть найденное»)` : "✓ Все шаги квеста выполнены"}</div>`
+    ? `<div class="qp-hidden-note">${visibleSteps.length ? `Скрыто выполненных шагов: <b>${hiddenCnt}</b> (фильтр «Скрыть найденное»)` : `${uiSvg("check", 12)} Все шаги квеста выполнены`}</div>`
     : "";
   const rows = visibleSteps.map(s => {
     const done = isDone(q.id,s.n), isCur = s.n===cur, other = s.master!==activeBase;
     const reason = window.COOP_AUTO ? window.COOP_AUTO.getStepReason(q.id, s.n) : null;
     const badge = (done && reason)
-      ? `<span class="auto-badge ${reason.kind==='inferred'?'inferred':''}" title="${reason.text}">${reason.kind==='inferred'?'↳ Авто':'⚡ .co2'}</span>`
-      : ((!done && reason) ? `<span class="auto-badge" style="color:var(--muted);border-color:var(--line);background:transparent" title="Автоотметка .co2 отключена вручную">✕ вручную</span>` : '');
+      ? `<span class="auto-badge ${reason.kind==='inferred'?'inferred':''}" title="${reason.text}">${reason.kind==='inferred'?'↳ Авто':`${uiSvg("bolt", 10)} .co2`}</span>`
+      : ((!done && reason) ? `<span class="auto-badge muted" title="Автоотметка .co2 отключена вручную">&times; вручную</span>` : '');
     return `<div class="qs-row ${done?'done':''} ${isCur?'cur':''}" data-n="${s.n}">`+
-      `<div class="qs-chk ${done?'on':''}" data-chk="${s.n}">${done?'✓':''}</div>`+
-      `<div class="qs-num" style="background:${s.n===1?'#e5484d':q.color}">${s.n}</div>`+
-      `<div class="qs-body"><div class="qs-t">${s.title}${badge}${s.warn?' <span class="qs-warn">⚠</span>':''}</div>`+
+      `<div class="qs-chk ${done?'on':''}" data-chk="${s.n}">${done?uiSvg("check", 11):''}</div>`+
+      `<div class="qs-num" style="background:${s.n===1?'#b55450':q.color}">${s.n}</div>`+
+      `<div class="qs-body"><div class="qs-t">${s.title}${badge}${s.warn?` <span class="qs-warn">${uiSvg("warn", 12)}</span>`:''}</div>`+
         (s.desc?`<div class="qs-desc">${s.desc}</div>`:'')+
-        (s.reward?`<div class="qs-reward">🎁 ${s.reward}</div>`:'')+
+        (s.reward?`<div class="qs-reward">${uiSvg("gift", 12)} ${s.reward}</div>`:'')+
         (s.warn?`<div class="qs-warntext">${s.warn}</div>`:'')+`</div>`+
       (other?`<span class="qs-layer">${baseLabel(s.master)}</span>`:'')+`</div>`;
   }).join("");
   const npcSt = window.COOP_AUTO ? window.COOP_AUTO.getNpcStatus(q.id) : 'unknown';
-  const npcBadge = npcSt==='hostile' ? '<span class="npc-badge hostile" title="Можно искупить грех в Храме Клятв">⚔ Враждебен</span>' : (npcSt==='dead' ? '<span class="npc-badge dead">💀 Погиб</span>' : '');
+  const npcBadge = npcSt==='hostile' ? `<span class="npc-badge hostile" title="Можно искупить грех в Храме Клятв">${uiSvg("sword", 10)} Враждебен</span>` : (npcSt==='dead' ? `<span class="npc-badge dead">${uiSvg("skull", 10)} Погиб</span>` : '');
   qPanel.innerHTML =
-    `<div class="qp-resize" id="qpResize"></div><div class="qp-head"><div class="qp-title"><span class="qp-dot" style="background:${q.color}"></span>${q.name}${npcBadge}</div><div class="qp-tools"><div class="qp-unpin" id="qpHideMap" title="Скрыть маркеры этого квеста с карты и закрыть панель">Снять с карты</div><div class="qp-fs" id="qpFsDn" title="Уменьшить шрифт">A−</div><div class="qp-fs" id="qpFsUp" title="Увеличить шрифт">A+</div><div class="qp-x" id="qpX">✕</div></div></div>`+
+    `<div class="qp-resize" id="qpResize"></div><div class="qp-head"><div class="qp-title"><span class="qp-dot" style="background:${q.color}"></span>${q.name}${npcBadge}</div><div class="qp-tools"><div class="qp-unpin" id="qpHideMap" title="Скрыть маркеры этого квеста с карты и закрыть панель">Снять с карты</div><div class="qp-fs" id="qpFsDn" title="Уменьшить шрифт">A-</div><div class="qp-fs" id="qpFsUp" title="Увеличить шрифт">A+</div><div class="qp-x" id="qpX">&times;</div></div></div>`+
     `<div class="qp-prog"><div class="qp-prog-top"><span>${d} / ${t} шагов выполнено</span><b>${pct}%</b></div><div class="dash-bar"><div style="width:${pct}%"></div></div></div>`+
     `<div class="qp-steps">`+
-      (q.overview?`<div class="qp-notes"><div class="qp-notes-h">Обзор квеста</div>${q.overview}${q.prereq?`<div class="qp-prereq">⚑ ${q.prereq}</div>`:''}</div>`:'')+
+      (q.overview?`<div class="qp-notes"><div class="qp-notes-h">Обзор квеста</div>${q.overview}${q.prereq?`<div class="qp-prereq">${uiSvg("flag", 12)} ${q.prereq}</div>`:''}</div>`:'')+
       `${hiddenNote}${rows}</div>`;
   document.getElementById("qpX").onclick = closeQuestPanel;
   document.getElementById("qpHideMap").onclick = () => {
@@ -1109,7 +1151,7 @@ function updateQuestRow(q){
   row.classList.toggle("off", !questState[q.id]);
   const {t,d} = qProgress(q);
   const npcSt = window.COOP_AUTO ? window.COOP_AUTO.getNpcStatus(q.id) : 'unknown';
-  const badge = npcSt==='hostile' ? '<span class="npc-badge hostile">⚔</span>' : (npcSt==='dead' ? '<span class="npc-badge dead">💀</span>' : '');
+  const badge = npcSt==='hostile' ? `<span class="npc-badge hostile">${uiSvg("sword", 10)}</span>` : (npcSt==='dead' ? `<span class="npc-badge dead">${uiSvg("skull", 10)}</span>` : '');
   const ct = row.querySelector(".ct"); if(ct) ct.innerHTML = `${badge} ` + (d ? `<b>${d}</b>/${t}` : `${t}`);
 }
 function toggleQuest(id){
@@ -1152,7 +1194,7 @@ if(sbQuestCtEl) sbQuestCtEl.textContent = QL.length ? String(QL.length) : "";
 const questCatsEl = document.getElementById("questCats") || catsEl;
 
 if (QL.length){
-  const PHASES = { 1:"① Замогилье и Крепость Круглого стола", 2:"② Плачущий полуостров → Грозовая Завеса", 3:"③ Лиурния Озёрная", 4:"④ Звёздные пустоши → Альтус → Поместье", 5:"⑤ Земли Теней (DLC)" };
+  const PHASES = { 1:"I. Замогилье и Крепость Круглого стола", 2:"II. Плачущий полуостров \u2192 Грозовая Завеса", 3:"III. Лиурния Озёрная", 4:"IV. Звёздные пустоши \u2192 Альтус \u2192 Поместье", 5:"V. Земли Теней (DLC)" };
   const gEl = document.createElement("div");
   const qt = document.createElement("div");
   qt.className = "qtools";

@@ -18,6 +18,7 @@ import struct
 import sys
 import threading
 import time
+import zlib
 from typing import Any
 
 # AOB signatures loading global singletons via `mov reg, [rip + disp32]`.
@@ -25,6 +26,12 @@ SIGS = {
     "CSMenuManImp": "48 8B 0D ?? ?? ?? ?? 48 8B 49 08 E8 ?? ?? ?? ?? 48 8B D0 48 8B CE E8",
     "GameDataMan": "48 8B 05 ?? ?? ?? ?? 48 85 C0 74 05 48 8B 40 58 C3 C3",
 }
+VMF_SIGS = (
+    ("44 89 7C 24 28 4C 8B 25 ?? ?? ?? ?? 4D 85 E4", 5, 7, 3),
+    ("48 8B 3D ?? ?? ?? ?? 48 85 FF ?? ?? 32 C0 E9", 0, 7, 3),
+)
+EVENT_FLAGS_SIZE = 0x1BF99F
+_ZERO_EF = b"\x00" * EVENT_FLAGS_SIZE
 
 # CSMenuManImp -> +0x80 -> +(0x250 or 0x248) -> +0x24 => struct Location { int32 mapId; float px; float py; int32 underground; float oriDeg; }
 LOCATION_OFFSETS = (0x250, 0x248)
@@ -256,6 +263,7 @@ class LiveReader:
         self.proc: ReadOnlyProcess | None = None
         self.menu_addr: int | None = None
         self.game_data_addr: int | None = None
+        self.vmf_addr: int | None = None
         self.loc_off: int | None = None
         self.pg_offsets: tuple[int, int] | None = None
         self.addrs: dict[str, int | None] = {}
@@ -267,8 +275,17 @@ class LiveReader:
             for name, sig in SIGS.items():
                 hit = proc.scan(sig)
                 self.addrs[name] = proc.resolve_rip(hit) if hit else None
+            vmf_resolved = None
+            for pat, inst_off, inst_len, rel_at in VMF_SIGS:
+                hit = proc.scan(pat)
+                if hit:
+                    vmf_resolved = proc.resolve_rip(hit + inst_off, instr_len=inst_len, rel_at=rel_at)
+                    if vmf_resolved:
+                        break
+            self.addrs["CSFD4VirtualMemoryFlag"] = vmf_resolved
             self.menu_addr = self.addrs.get("CSMenuManImp")
             self.game_data_addr = self.addrs.get("GameDataMan")
+            self.vmf_addr = vmf_resolved
             if not self.menu_addr:
                 raise RuntimeError("Сигнатура CSMenuManImp не найдена (возможно, обновился билд игры)")
             self.proc = proc
@@ -282,9 +299,28 @@ class LiveReader:
             self.proc = None
         self.menu_addr = None
         self.game_data_addr = None
+        self.vmf_addr = None
         self.loc_off = None
         self.pg_offsets = None
         self.addrs = {}
+
+    def read_event_flags(self) -> bytes | None:
+        """Read persistent EventFlags buffer directly from CSFD4VirtualMemoryFlag in RAM."""
+        if not self.proc or not self.vmf_addr:
+            return None
+        vmf = self.proc.u64(self.vmf_addr)
+        if not vmf:
+            return None
+        hdr = self.proc.read(vmf + 0x1C, 20)
+        if not hdr or len(hdr) < 20:
+            return None
+        divisor, block_size, _pad, buf_ptr = struct.unpack("<iiIQ", hdr)
+        if divisor != 1000 or block_size != 125 or buf_ptr <= 0x10000:
+            return None
+        raw = self.proc.read(buf_ptr, EVENT_FLAGS_SIZE)
+        if not raw or len(raw) != EVENT_FLAGS_SIZE or raw == _ZERO_EF:
+            return None
+        return raw
 
     def _read_location_at(self, loc_off: int) -> tuple[int, float, float, int, float] | None:
         if not self.proc or not self.menu_addr:
@@ -373,15 +409,38 @@ class LiveMemoryManager:
         self._stop = threading.Event()
         self._cond = threading.Condition(self._lock)
         self._seq = 0
+        self._ef_seq = 0
+        self._ef_crc: int | None = None
+        self._ef_bytes: bytes | None = None
         self._state: dict[str, Any] = {
             "live": False,
             "status": "idle",
             "detail": None,
             "pid": None,
             "admin": is_admin(),
+            "ram_flags": False,
             "pos": None,
         }
         self._thread: threading.Thread | None = None
+
+    def get_live_event_flags(self) -> tuple[int, bytes | None]:
+        """Return (ef_seq, event_flags_bytes) when in-game, else (ef_seq, None)."""
+        with self._lock:
+            return self._ef_seq, self._ef_bytes
+
+    def _update_event_flags(self, raw: bytes | None) -> None:
+        with self._lock:
+            if raw is None:
+                if self._ef_bytes is not None:
+                    self._ef_bytes = None
+                    self._ef_crc = None
+                    self._ef_seq += 1
+                return
+            crc = zlib.crc32(raw)
+            if crc != self._ef_crc or self._ef_bytes != raw:
+                self._ef_bytes = raw
+                self._ef_crc = crc
+                self._ef_seq += 1
 
     def start(self) -> None:
         if sys.platform != "win32":
@@ -415,6 +474,7 @@ class LiveMemoryManager:
         detail: str | None = None,
         pid: int | None = None,
         pos: dict[str, Any] | None = None,
+        ram_flags: bool | None = None,
     ) -> None:
         with self._lock:
             next_state = {
@@ -423,6 +483,7 @@ class LiveMemoryManager:
                 "detail": detail,
                 "pid": pid,
                 "admin": is_admin(),
+                "ram_flags": (self._ef_bytes is not None) if ram_flags is None else ram_flags,
                 "pos": pos,
             }
             if next_state != self._state:
@@ -433,6 +494,8 @@ class LiveMemoryManager:
     def _loop(self) -> None:
         reader = LiveReader()
         interval = 1.0 / self.hz
+        ef_every = max(1, self.hz // 2)  # ~0.5s EventFlags check
+        tick = 0
         last_key: tuple[Any, ...] | None = None
         try:
             while not self._stop.is_set():
@@ -441,21 +504,31 @@ class LiveMemoryManager:
                         reader.attach()
                         assert reader.proc is not None
                         last_key = None
+                        tick = 0
+                        self._update_event_flags(None)
                         self._set_status(
                             live=False,
                             status="attached",
                             detail=f"PID {reader.proc.pid}",
                             pid=reader.proc.pid,
                             pos=None,
+                            ram_flags=False,
                         )
                     sample = reader.sample()
                     if sample:
+                        if tick % ef_every == 0:
+                            ef_raw = reader.read_event_flags()
+                            if ef_raw is not None:
+                                self._update_event_flags(ef_raw)
+                        tick += 1
+                        has_ef = self._ef_bytes is not None
                         key = (
                             sample["px"],
                             sample["py"],
                             sample["angle"],
                             sample["master"],
                             sample.get("runes"),
+                            has_ef,
                         )
                         if key != last_key:
                             last_key = key
@@ -465,32 +538,41 @@ class LiveMemoryManager:
                                 detail=f"PID {reader.proc.pid}",
                                 pid=reader.proc.pid,
                                 pos=sample,
+                                ram_flags=has_ef,
                             )
                     elif last_key is not None:
                         # Player in loading screen / title menu
                         last_key = None
+                        tick = 0
+                        self._update_event_flags(None)
                         self._set_status(
                             live=False,
                             status="loading",
                             detail="В меню или загрузка",
                             pid=reader.proc.pid if reader.proc else None,
                             pos=None,
+                            ram_flags=False,
                         )
                     time.sleep(interval)
                 except ProcessNotFound as exc:
                     reader.detach()
                     last_key = None
-                    self._set_status(live=False, status="waiting", detail=str(exc), pid=None, pos=None)
+                    tick = 0
+                    self._update_event_flags(None)
+                    self._set_status(live=False, status="waiting", detail=str(exc), pid=None, pos=None, ram_flags=False)
                     self._stop.wait(2.5)
                 except Exception as exc:
                     reader.detach()
                     last_key = None
+                    tick = 0
+                    self._update_event_flags(None)
                     self._set_status(
                         live=False,
                         status="error",
                         detail=f"{type(exc).__name__}: {exc}",
                         pid=None,
                         pos=None,
+                        ram_flags=False,
                     )
                     self._stop.wait(3.0)
         finally:
