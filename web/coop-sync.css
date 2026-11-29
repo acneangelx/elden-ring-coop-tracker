@@ -67,6 +67,27 @@
   color: var(--accent);
   font-weight: 600;
 }
+.coop-char-stats {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.coop-char-stats:empty {
+  display: none;
+}
+.coop-char-stats b {
+  color: var(--text);
+  font-weight: 600;
+}
+#coopLocate.active {
+  background: rgba(95, 184, 120, 0.18);
+  border-color: var(--good);
+  color: #a6f2bc;
+}
 .coop-controls {
   display: flex;
   gap: 6px;
@@ -165,6 +186,20 @@
   0% { box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.6), 0 0 10px rgba(74, 144, 217, 0.8); }
   50% { box-shadow: 0 0 0 10px rgba(74, 144, 217, 0.0), 0 0 18px rgba(74, 144, 217, 1); }
   100% { box-shadow: 0 0 0 2px rgba(74, 144, 217, 0.6), 0 0 10px rgba(74, 144, 217, 0.8); }
+}
+.player-arrow {
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  filter: drop-shadow(0 0 6px rgba(95, 184, 120, 0.85)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
+  pointer-events: auto;
+}
+.player-arrow svg {
+  width: 24px;
+  height: 24px;
+  transform-origin: 50% 50%;
 }
 
 /* Toast notifications */

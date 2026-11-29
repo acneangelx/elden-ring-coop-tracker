@@ -636,7 +636,9 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
     pos += 0x40 * 4
     reg_count = struct.unpack_from("<I", data, pos)[0]
     pos += 4 + reg_count * 4
-    pos += 40 + 1 + 68 + 8
+    pos += 40 + 1 + 68
+    clear_count = struct.unpack_from("<I", data, pos)[0]
+    pos += 8
     menu_size = struct.unpack_from("<I", data, pos + 4)[0]
     pos += 8 + menu_size + 52 + 8 + 7000 * 16
     tut_size = struct.unpack_from("<I", data, pos + 4)[0]
@@ -738,6 +740,7 @@ def parse_save_state(store: SaveDataStore, path: str, slot_idx: int = 0) -> dict
             "level": level,
             "runes": runes,
             "deaths": total_deaths,
+            "ng_plus": clear_count if clear_count <= 99 else 0,
             "scadutree_blessing": scadutree_blessing if scadutree_blessing <= 20 else 0,
             "revered_blessing": revered_blessing if revered_blessing <= 10 else 0,
             "crimson_flasks": crimson_flasks,

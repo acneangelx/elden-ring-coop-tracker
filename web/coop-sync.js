@@ -22,7 +22,18 @@
   let prevQuestSteps = null;
   let prevNpcs = null;
   let sse = null;
+  let ramSse = null;
   let playerMarker = null;
+  let playerMarkerMode = null; // "co2" | "ram"
+  let arrowSvgEl = null;
+  let liveRamState = null;     // { live, status, pid, pos: { px, py, master, angle, runes, level } }
+  let followMode = false;
+  let lastCo2FollowKey = null;
+  let lastFollowX = null;
+  let lastFollowY = null;
+  let animCur = { px: null, py: null, angle: 0, master: null };
+  let animTarget = { px: null, py: null, angle: 0, master: null };
+  let animRaf = null;
 
   const markerById = {};
   if (typeof MARKERS !== "undefined") {
@@ -61,11 +72,157 @@
     setTimeout(() => { if (el.parentNode) el.remove(); }, 6500);
   }
 
+  function getActivePlayerPos() {
+    if (liveRamState && liveRamState.live && liveRamState.pos) {
+      return { ...liveRamState.pos, source: "ram" };
+    }
+    if (latestState && latestState.player_pos) {
+      return { ...latestState.player_pos, source: "co2" };
+    }
+    return null;
+  }
+
+  function renderFollowBtn() {
+    const btn = document.getElementById("coopLocate");
+    if (!btn) return;
+    btn.classList.toggle("active", followMode);
+    btn.textContent = followMode ? "🧭 Слежение: ВКЛ" : "🧭 Слежение";
+  }
+
+  function setFollowMode(on, centerNow) {
+    followMode = !!on;
+    renderFollowBtn();
+    if (followMode && centerNow) {
+      recenterOnPlayer(true);
+    }
+  }
+
+  function recenterOnPlayer(userTriggered) {
+    const p = getActivePlayerPos();
+    if (!p) {
+      if (userTriggered) showToast("<span>🧭 Позиция персонажа пока недоступна</span>");
+      return;
+    }
+    if (p.in_dungeon || p.px == null || p.py == null) {
+      if (userTriggered) {
+        const dname = p.dungeon_name ? `<b>${p.dungeon_name}</b> (<code>${p.map_code}</code>)` : `<code>${p.map_code || "?"}</code>`;
+        showToast(`<span>🧭 Персонаж сейчас в подземелье: ${dname} — слежение продолжится автоматически при выходе.</span>`);
+      }
+      return;
+    }
+    if (p.master && p.master !== activeBase) switchBase(p.master);
+    if (p.source === "ram") {
+      renderRamMarkerAt(animCur.px ?? p.px, animCur.py ?? p.py, animCur.angle ?? (p.angle || 0), p.master);
+      const px = animCur.px ?? p.px, py = animCur.py ?? p.py;
+      lastFollowX = px;
+      lastFollowY = py;
+      map.panTo(xy(px, py), { animate: true, duration: 0.35 });
+    } else {
+      updatePlayerMarker();
+      lastFollowX = p.px;
+      lastFollowY = p.py;
+      map.panTo(xy(p.px, p.py), { animate: true, duration: 0.35 });
+    }
+  }
+
+  function renderRamMarkerAt(px, py, angle, master) {
+    if (typeof map === "undefined" || px == null || py == null) return;
+    if (master !== activeBase) {
+      if (playerMarker) { map.removeLayer(playerMarker); playerMarker = null; arrowSvgEl = null; playerMarkerMode = null; }
+      return;
+    }
+    if (!playerMarker || playerMarkerMode !== "ram") {
+      if (playerMarker) map.removeLayer(playerMarker);
+      playerMarker = L.marker(xy(px, py), {
+        icon: L.divIcon({
+          html: `<div class="player-arrow" title="Игрок (Live RAM)"><svg viewBox="0 0 24 24"><path d="M12 2L19 20L12 16L5 20Z" fill="#5fb878" stroke="#0c1510" stroke-width="1.8" stroke-linejoin="round"/></svg></div>`,
+          className: "",
+          iconSize: [28, 28],
+          iconAnchor: [14, 14],
+        }),
+        zIndexOffset: 9600,
+      }).addTo(map);
+      playerMarkerMode = "ram";
+      arrowSvgEl = playerMarker.getElement()?.querySelector("svg") || null;
+      playerMarker.bindPopup(() => {
+        const ch = latestState?.character;
+        const pos = liveRamState?.pos;
+        const curX = animCur.px ?? pos?.px ?? 0;
+        const curY = animCur.py ?? pos?.py ?? 0;
+        const curA = animCur.angle ?? pos?.angle ?? 0;
+        const runesTxt = (pos?.runes != null) ? ` · 🪙 ${Number(pos.runes).toLocaleString("ru-RU")}` : "";
+        return (
+          `<div class="pop-cat">Live RAM (60 FPS)</div>` +
+          `<div class="pop-t">${ch?.name || "Персонаж"} (Ур. ${pos?.level ?? ch?.level ?? "?"})</div>` +
+          `<div class="pop-d">Слой: ${pos?.master || activeBase} · px:${Math.round(curX)}, py:${Math.round(curY)} · ∠ ${Math.round(curA)}°${runesTxt}</div>`
+        );
+      });
+    } else {
+      playerMarker.setLatLng(xy(px, py));
+      if (!arrowSvgEl) arrowSvgEl = playerMarker.getElement()?.querySelector("svg") || null;
+    }
+    if (arrowSvgEl) {
+      arrowSvgEl.style.transform = `rotate(${angle.toFixed(1)}deg)`;
+    }
+  }
+
+  function stepRamAnim() {
+    animRaf = null;
+    if (!liveRamState || !liveRamState.live || animTarget.px == null || animTarget.py == null) return;
+    if (animCur.px == null || animCur.master !== animTarget.master) {
+      animCur.px = animTarget.px;
+      animCur.py = animTarget.py;
+      animCur.angle = animTarget.angle;
+      animCur.master = animTarget.master;
+    } else {
+      animCur.px += (animTarget.px - animCur.px) * 0.34;
+      animCur.py += (animTarget.py - animCur.py) * 0.34;
+      const diff = ((animTarget.angle - animCur.angle + 540) % 360) - 180;
+      animCur.angle = (animCur.angle + diff * 0.38 + 360) % 360;
+    }
+
+    const dx = animTarget.px - animCur.px;
+    const dy = animTarget.py - animCur.py;
+    const da = Math.abs(((animTarget.angle - animCur.angle + 540) % 360) - 180);
+    const done = Math.hypot(dx, dy) < 0.08 && da < 0.35;
+    if (done) {
+      animCur.px = animTarget.px;
+      animCur.py = animTarget.py;
+      animCur.angle = animTarget.angle;
+    }
+
+    if (followMode && animCur.master && animCur.master !== activeBase) {
+      switchBase(animCur.master);
+    }
+    renderRamMarkerAt(animCur.px, animCur.py, animCur.angle, animCur.master);
+    if (followMode && animCur.master === activeBase) {
+      if (lastFollowX == null || Math.hypot(animCur.px - lastFollowX, animCur.py - lastFollowY) >= 1.2) {
+        lastFollowX = animCur.px;
+        lastFollowY = animCur.py;
+        map.setView(xy(animCur.px, animCur.py), map.getZoom(), { animate: false });
+      }
+    }
+    if (!done) {
+      animRaf = requestAnimationFrame(stepRamAnim);
+    }
+  }
+
   function updatePlayerMarker() {
     if (typeof map === "undefined") return;
+    if (liveRamState && liveRamState.live && liveRamState.pos) {
+      renderRamMarkerAt(
+        animCur.px ?? liveRamState.pos.px,
+        animCur.py ?? liveRamState.pos.py,
+        animCur.angle ?? (liveRamState.pos.angle || 0),
+        liveRamState.pos.master
+      );
+      return;
+    }
     if (playerMarker) {
       map.removeLayer(playerMarker);
       playerMarker = null;
+      arrowSvgEl = null;
+      playerMarkerMode = null;
     }
     const p = latestState?.player_pos;
     if (!p || p.in_dungeon || p.px == null || p.py == null) return;
@@ -79,6 +236,7 @@
       }),
       zIndexOffset: 9500,
     }).addTo(map);
+    playerMarkerMode = "co2";
     const ch = latestState.character;
     const area = p.area_name ? `${p.area_name} · ` : "";
     playerMarker.bindPopup(
@@ -86,20 +244,6 @@
       `<div class="pop-t">${ch?.name || "Персонаж"} (Ур. ${ch?.level ?? "?"})</div>` +
       `<div class="pop-d">${area}Карта: ${p.map_code} · px:${p.px}, py:${p.py}</div>`
     );
-  }
-
-  function flyToPlayer() {
-    const p = latestState?.player_pos;
-    if (!p) return;
-    if (p.in_dungeon || p.px == null) {
-      const dname = p.dungeon_name ? `<b>${p.dungeon_name}</b> (<code>${p.map_code}</code>)` : `<code>${p.map_code}</code>`;
-      showToast(`<span>🧭 Персонаж сейчас в подземелье: ${dname} — точные координаты карты доступны на открытой местности и под землёй (Сиофра / Ансель / Могвины).</span>`);
-      return;
-    }
-    if (p.master !== activeBase) switchBase(p.master);
-    updatePlayerMarker();
-    map.flyTo(xy(p.px, p.py), Math.max(map.getZoom(), NZ - 1), { duration: 0.6 });
-    if (playerMarker) setTimeout(() => playerMarker.openPopup(), 420);
   }
 
   function flyToMarker(id) {
@@ -114,12 +258,8 @@
     }
     const ref = markerRefs.find(r => r.data.id === id);
     if (ref) {
-      if (typeof UNCLUSTERED_CATS !== "undefined" && UNCLUSTERED_CATS[ref.cat.id]) {
-        map.flyTo(ref.marker.getLatLng(), Math.max(map.getZoom(), NZ - 1), { duration: 0.45 });
-        setTimeout(() => ref.marker.openPopup(), 320);
-      } else {
-        cluster.zoomToShowLayer(ref.marker, () => ref.marker.openPopup());
-      }
+      map.flyTo(ref.marker.getLatLng(), Math.max(map.getZoom(), NZ - 1), { duration: 0.45 });
+      setTimeout(() => ref.marker.openPopup(), 320);
     }
   }
 
@@ -157,7 +297,10 @@
     if (dot) dot.className = "coop-dot live";
     const ch = st.character || {};
     const nowStr = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
-    if (title) title.textContent = `Live: ${ch.name || "Герой"} (Ур. ${ch.level ?? "?"})`;
+    if (title) {
+      const ramBadge = (liveRamState && liveRamState.live) ? " · ⚡ RAM" : "";
+      title.textContent = `Live: ${ch.name || "Герой"} (Ур. ${ch.level ?? "?"})${ramBadge}`;
+    }
     if (meta) {
       const itemsDone = st.counts.items ?? 0;
       const locsDone = st.counts.locations ?? 0;
@@ -166,6 +309,19 @@
         `🔥 <b>${st.counts.graces}</b>/${st.counts.graces_total} · 💀 <b>${st.counts.bosses}</b>/${st.counts.bosses_total} · 🎒 <b>${itemsDone}</b>` +
         `</span>` +
         `<span>⏱ ${nowStr}</span>`;
+    }
+    const charEl = document.getElementById("coopCharStats");
+    if (charEl) {
+      const liveR = (liveRamState && liveRamState.live && liveRamState.pos && liveRamState.pos.runes != null)
+        ? liveRamState.pos.runes
+        : (ch.runes ?? 0);
+      const runesFmt = Number(liveR).toLocaleString("ru-RU");
+      const deathsFmt = Number(ch.deaths ?? 0).toLocaleString("ru-RU");
+      const ngLabel = (ch.ng_plus && ch.ng_plus > 0) ? `NG+${ch.ng_plus}` : "NG";
+      charEl.innerHTML =
+        `<span title="Текущие руны">🪙 <b id="coopRunesVal">${runesFmt}</b></span>` +
+        `<span title="Всего смертей персонажа">☠ <b>${deathsFmt}</b></span>` +
+        `<span title="Цикл прохождения">🔄 <b>${ngLabel}</b></span>`;
     }
 
     renderWorldTags();
@@ -328,6 +484,13 @@
     }
     if (typeof renderRegionPanel === "function") renderRegionPanel();
     updatePlayerMarker();
+    if (followMode && !(liveRamState && liveRamState.live) && st.player_pos && !st.player_pos.in_dungeon && st.player_pos.px != null) {
+      const co2Key = `${st.player_pos.master}:${st.player_pos.px}:${st.player_pos.py}`;
+      if (co2Key !== lastCo2FollowKey) {
+        lastCo2FollowKey = co2Key;
+        recenterOnPlayer(false);
+      }
+    }
   }
 
   async function loadSavesList() {
@@ -386,6 +549,42 @@
       const dot = document.getElementById("coopDot");
       if (dot) dot.className = "coop-dot err";
     };
+  }
+
+  function applyLiveRam(msg) {
+    liveRamState = msg;
+    const title = document.getElementById("coopStatusText");
+    if (title && latestState && latestState.ok && latestState.character) {
+      const ch = latestState.character;
+      const ramBadge = (msg && msg.live) ? " · ⚡ RAM" : "";
+      title.textContent = `Live: ${ch.name || "Герой"} (Ур. ${ch.level ?? "?"})${ramBadge}`;
+    }
+    if (msg && msg.live && msg.pos) {
+      if (msg.pos.runes != null) {
+        const rEl = document.getElementById("coopRunesVal");
+        if (rEl) rEl.textContent = Number(msg.pos.runes).toLocaleString("ru-RU");
+      }
+      animTarget.px = msg.pos.px;
+      animTarget.py = msg.pos.py;
+      animTarget.angle = msg.pos.angle || 0;
+      animTarget.master = msg.pos.master || "M00";
+      if (!animRaf) animRaf = requestAnimationFrame(stepRamAnim);
+    } else {
+      if (animRaf) { cancelAnimationFrame(animRaf); animRaf = null; }
+      animTarget.px = null; animTarget.py = null; animTarget.master = null;
+      animCur.px = null; animCur.py = null; animCur.master = null;
+      updatePlayerMarker();
+    }
+  }
+
+  function connectLivePos() {
+    if (ramSse) { ramSse.close(); ramSse = null; }
+    try {
+      ramSse = new EventSource("/api/live-pos");
+      ramSse.addEventListener("live", ev => {
+        try { applyLiveRam(JSON.parse(ev.data)); } catch (e) {}
+      });
+    } catch (e) {}
   }
 
   async function refreshNow() {
@@ -461,11 +660,17 @@
       connectSSE();
     };
     syncNowBtn.onclick = () => refreshNow();
-    locateBtn.onclick = () => flyToPlayer();
+    renderFollowBtn();
+    locateBtn.onclick = () => setFollowMode(!followMode, true);
+    if (typeof map !== "undefined") {
+      map.on("dragstart", () => {
+        if (followMode) setFollowMode(false, false);
+      });
+    }
     gracesOnlyBtn.onclick = () => {
       const onlyGraces = gracesOnlyBtn.classList.toggle("active");
       CATEGORIES.forEach(c => {
-        const keep = onlyGraces ? (c.id === "grace" || c.id === "region") : true;
+        const keep = onlyGraces ? (c.id === "grace" || c.id === "region") : (c.id !== "ammo");
         catState[c.id] = keep;
         const row = document.querySelector(`.cat[data-cat="${c.id}"]`);
         if (row) row.classList.toggle("off", !keep);
@@ -477,6 +682,7 @@
     window._onBaseSwitch = () => { updatePlayerMarker(); renderWorldTags(); };
 
     loadSavesList().then(() => connectSSE());
+    connectLivePos();
     checkAppUpdate();
   }
 

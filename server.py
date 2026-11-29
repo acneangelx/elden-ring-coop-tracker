@@ -23,8 +23,9 @@ from typing import Any
 
 import tray_app
 from er_save_parser import SaveDataStore, discover_save_files, parse_save_state, read_slot_checksum
+from memory_reader import LiveMemoryManager
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 GITHUB_LATEST_RELEASE_API = "https://api.github.com/repos/acneangelx/elden-ring-coop-tracker/releases/latest"
 GITHUB_RELEASES_URL = "https://github.com/acneangelx/elden-ring-coop-tracker/releases"
 UPDATE_CACHE_TTL = 6 * 3600
@@ -174,10 +175,12 @@ class TrackerHTTPHandler(SimpleHTTPRequestHandler):
         self,
         *args: Any,
         state_mgr: LiveStateManager,
+        live_mgr: LiveMemoryManager | None = None,
         zip_store: ZipAssetStore | None = None,
         **kwargs: Any,
     ) -> None:
         self.state_mgr = state_mgr
+        self.live_mgr = live_mgr
         self.zip_store = zip_store
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
 
@@ -237,6 +240,18 @@ class TrackerHTTPHandler(SimpleHTTPRequestHandler):
             self._handle_sse(qs)
             return
 
+        if parsed.path == "/api/live-pos":
+            self._handle_live_sse()
+            return
+
+        if parsed.path == "/api/live-status":
+            if self.live_mgr is None:
+                self._send_json({"live": False, "status": "off", "pos": None})
+            else:
+                _, st = self.live_mgr.snapshot()
+                self._send_json(st)
+            return
+
         if parsed.path == "/api/update-check":
             force = qs.get("force", ["0"])[0] in ("1", "true", "yes")
             self._send_json(_check_github_update(force=force))
@@ -293,6 +308,37 @@ class TrackerHTTPHandler(SimpleHTTPRequestHandler):
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
             return
 
+    def _handle_live_sse(self) -> None:
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+        self.send_header("Cache-Control", "no-cache")
+        self.send_header("Connection", "keep-alive")
+        self.end_headers()
+
+        if self.live_mgr is None:
+            payload = json.dumps({"live": False, "status": "off", "pos": None}, ensure_ascii=False)
+            try:
+                self.wfile.write(f"event: live\ndata: {payload}\n\n".encode("utf-8"))
+                self.wfile.flush()
+            except OSError:
+                pass
+            return
+
+        seq = -1
+        try:
+            while True:
+                next_seq, st = self.live_mgr.wait_for_change(seq, timeout=15.0)
+                if next_seq != seq:
+                    seq = next_seq
+                    data_str = json.dumps(st, ensure_ascii=False)
+                    self.wfile.write(f"event: live\ndata: {data_str}\n\n".encode("utf-8"))
+                    self.wfile.flush()
+                else:
+                    self.wfile.write(b": keepalive\n\n")
+                    self.wfile.flush()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
+            return
+
 
 class QuietHTTPServer(ThreadingHTTPServer):
     """Threading HTTP server whose worker/SSE threads exit cleanly on shutdown."""
@@ -327,39 +373,49 @@ def main() -> None:
 
     store = SaveDataStore(BASE_DIR)
     state_mgr = LiveStateManager(store)
+    live_mgr = LiveMemoryManager(hz=20)
+    live_mgr.start()
     zip_store = ZipAssetStore(WEB_ZIP) if (not WEB_DIR.is_dir() and WEB_ZIP.is_file()) else None
-    handler = functools.partial(TrackerHTTPHandler, state_mgr=state_mgr, zip_store=zip_store)
+    handler = functools.partial(
+        TrackerHTTPHandler,
+        state_mgr=state_mgr,
+        live_mgr=live_mgr,
+        zip_store=zip_store,
+    )
     server, actual_port = _bind_server(args.host, args.port, handler)
 
     url = f"http://{args.host}:{actual_port}"
-    if use_tray:
-        tray_app.run_tray(
-            server=server,
-            url=url,
-            base_dir=BASE_DIR,
-            get_status_text=state_mgr.latest_summary,
-            check_update_fn=_check_github_update,
-            open_browser=not args.no_browser,
-            mutex_handle=mutex_handle,
-        )
-        return
-
-    print("=" * 60)
-    print(f"  Elden Ring Seamless Co-op (.co2) Live Tracker v{APP_VERSION}")
-    print(f"  Карта открыта по адресу: {url}")
-    print("  Окно можно свернуть, но не закрывайте его во время игры.")
-    print("  Для остановки нажмите Ctrl+C или закройте это окно.")
-    print("=" * 60)
-
-    if not args.no_browser:
-        threading.Timer(0.4, lambda: webbrowser.open(url)).start()
-
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        print("\nОстановка сервера...")
-        server.shutdown()
-        server.server_close()
+        if use_tray:
+            tray_app.run_tray(
+                server=server,
+                url=url,
+                base_dir=BASE_DIR,
+                get_status_text=state_mgr.latest_summary,
+                check_update_fn=_check_github_update,
+                open_browser=not args.no_browser,
+                mutex_handle=mutex_handle,
+            )
+            return
+
+        print("=" * 60)
+        print(f"  Elden Ring Seamless Co-op (.co2) Live Tracker v{APP_VERSION}")
+        print(f"  Карта открыта по адресу: {url}")
+        print("  Окно можно свернуть, но не закрывайте его во время игры.")
+        print("  Для остановки нажмите Ctrl+C или закройте это окно.")
+        print("=" * 60)
+
+        if not args.no_browser:
+            threading.Timer(0.4, lambda: webbrowser.open(url)).start()
+
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            print("\nОстановка сервера...")
+            server.shutdown()
+            server.server_close()
+    finally:
+        live_mgr.stop()
 
 
 if __name__ == "__main__":
